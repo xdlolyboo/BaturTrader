@@ -13,6 +13,10 @@ from typing import Any
 import asyncpg
 import redis.asyncio as aioredis
 import structlog
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.responses import JSONResponse
+from redis.exceptions import RedisError
+
 from common.admin import (
     TokenBucketRateLimiter,
     assert_ops_token_configured,
@@ -24,10 +28,6 @@ from common.conncheck import create_conncheck_router
 from common.db import create_db_pool
 from common.leader import LeaderLeaseSupervisor, resolve_lease_key
 from common.log import configure_logging
-from fastapi import Depends, FastAPI, HTTPException, Request, status
-from fastapi.responses import JSONResponse
-from redis.exceptions import RedisError
-
 from ingest.alpaca.ws import AlpacaCryptoWS
 from ingest.binance.ws import BinanceTestnetWS
 from ingest.bybit.ws import BybitTestnetSpotWS

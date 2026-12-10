@@ -9,8 +9,8 @@ from typing import Any
 
 import asyncpg
 import structlog
-from common.contracts import ExecutionReportEvent, OrderRequestEvent
 
+from common.contracts import ExecutionReportEvent, OrderRequestEvent
 from engine.domain.enums import VenueId
 
 log = structlog.get_logger(__name__)

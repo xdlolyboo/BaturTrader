@@ -9,7 +9,6 @@ from decimal import Decimal
 from uuid import uuid4
 
 from common.conncheck import ProbeResult
-
 from executor.adapters.rules import AssetRules
 from executor.domain import (
     AccountSummary,

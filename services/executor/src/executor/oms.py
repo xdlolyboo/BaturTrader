@@ -13,9 +13,9 @@ from uuid import uuid4
 
 import httpx
 import structlog
-from common.leader import LeaderLease
 from websockets.exceptions import WebSocketException
 
+from common.leader import LeaderLease
 from executor.adapters.base import ExtendedBrokerAdapter
 from executor.domain import (
     DuplicateClientOrderError,

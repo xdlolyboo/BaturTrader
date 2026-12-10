@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+
 from sentiment.adapters.base import FORBIDDEN_VENUE_HOSTS, create_sentiment_http_client
 
 

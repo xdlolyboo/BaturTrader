@@ -8,8 +8,8 @@ from typing import Any, Protocol
 from urllib.parse import urlparse
 
 import httpx
-from common.paper_gate import ALLOWED_PAPER_HOSTS, FORBIDDEN_PRODUCTION_HOSTS
 
+from common.paper_gate import ALLOWED_PAPER_HOSTS, FORBIDDEN_PRODUCTION_HOSTS
 from sentiment.models import CanonicalDocument
 
 # Appendix A + common.paper_gate exchange hosts: services/sentiment must NEVER dial any venue.

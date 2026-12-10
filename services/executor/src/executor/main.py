@@ -10,14 +10,14 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import structlog
+from fastapi import FastAPI, Request, Response, status
+
 from common.admin import assert_ops_token_configured, configure_fastapi_docs_kwargs
 from common.bus import create_redis_pool
 from common.db import create_db_pool
 from common.leader import LeaderLease, resolve_lease_key
 from common.log import configure_logging
 from common.paper_gate import assert_paper_trading_mode
-from fastapi import FastAPI, Request, Response, status
-
 from executor.adapters import build_adapter
 from executor.adapters.base import ExtendedBrokerAdapter
 from executor.admin import HealthzResponse, ReadyzResponse, admin_router

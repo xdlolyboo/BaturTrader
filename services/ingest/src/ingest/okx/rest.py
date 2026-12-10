@@ -6,7 +6,6 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from common.paper_gate import guarded_async_client
-
 from ingest.models import CanonicalBar
 from ingest.okx.decode import decode_rest_candle
 from ingest.symbols import to_vendor

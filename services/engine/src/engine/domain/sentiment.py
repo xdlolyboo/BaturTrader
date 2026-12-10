@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from common.contracts import SentimentScoreEvent
 from pydantic import BaseModel, Field
 
+from common.contracts import SentimentScoreEvent
 from engine.domain.bar import normalize_timestamp_ms
 from engine.domain.enums import SuggestedAction
 

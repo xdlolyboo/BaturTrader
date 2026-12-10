@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+
 from common.contracts import MarketDataEvent, Source, StreamEnvelope, make_bar_event_id
 from ingest.alpaca.decode import decode_bar as decode_alpaca_bar
 from ingest.alpaca.decode import decode_quote as decode_alpaca_quote

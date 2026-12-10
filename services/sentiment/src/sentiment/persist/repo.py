@@ -10,6 +10,7 @@ from typing import Any
 
 import asyncpg
 import structlog
+
 from common.contracts import SentimentScoreEvent, SuggestedAction
 
 logger = structlog.get_logger(__name__)

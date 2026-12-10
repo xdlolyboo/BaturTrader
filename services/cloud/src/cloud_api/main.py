@@ -16,6 +16,10 @@ import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from fastapi import FastAPI, Response, status
+from pydantic import SecretStr
+from redis.exceptions import RedisError
+
 from common.admin import configure_fastapi_docs_kwargs
 from common.bus import create_redis_client
 from common.db import create_db_pool
@@ -39,12 +43,9 @@ from executor.persist import (
     PostgresOrderStore,
     PriceRepository,
 )
-from fastapi import FastAPI, Response, status
 from ingest.config import IngestSettings
 from ingest.main import IngestRuntime, run_leader_session
 from ingest.main import app as ingest_sub_app
-from pydantic import SecretStr
-from redis.exceptions import RedisError
 from telegram_gw.config import TelegramSettings
 from telegram_gw.engine import EngineClient
 from telegram_gw.executors import ExecutorClientPool

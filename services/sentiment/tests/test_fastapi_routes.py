@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import httpx
 import pytest
-from common.paper_gate import PaperGateViolationError
 from fastapi.testclient import TestClient
+
+from common.paper_gate import PaperGateViolationError
 from sentiment.adapters.rss import RssAdapter, RssFeedConfig
 from sentiment.main import create_app
 

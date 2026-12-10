@@ -9,8 +9,8 @@ from typing import Any
 
 import httpx
 import structlog
-from common.paper_gate import guarded_ws_connect
 
+from common.paper_gate import guarded_ws_connect
 from ingest.config import IngestSettings
 from ingest.okx.decode import (
     decode_confirmed_candles,

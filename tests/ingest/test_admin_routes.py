@@ -8,8 +8,9 @@ from decimal import Decimal
 import httpx
 import pytest
 import respx
-from common.conncheck import ProbeResult
 from httpx import ASGITransport
+
+from common.conncheck import ProbeResult
 from ingest.coingecko.poller import CoinGeckoPoller
 from ingest.config import IngestSettings
 from ingest.main import IngestRuntime, app

@@ -7,10 +7,10 @@ from collections import OrderedDict, deque
 
 import httpx
 import structlog
-from common.leader import LeaderLease
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from common.leader import LeaderLease
 from sentiment.adapters.base import NewsAdapter
 from sentiment.models import CanonicalDocument
 from sentiment.nlp.normalize import compute_content_hash

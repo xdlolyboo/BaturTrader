@@ -10,16 +10,16 @@ from typing import Annotated, Any
 
 import asyncpg
 import structlog
+from fastapi import Depends, FastAPI, HTTPException, Security, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.exceptions import RedisError
+
 from common.admin import assert_ops_token_configured, configure_fastapi_docs_kwargs
 from common.bus import create_redis_client
 from common.db import create_db_pool
 from common.leader import LeaderElector, resolve_lease_key
 from common.log import configure_logging
 from common.paper_gate import assert_paper_trading_mode
-from fastapi import Depends, FastAPI, HTTPException, Security, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from redis.exceptions import RedisError
-
 from engine.config import EngineSettings, get_settings
 from engine.loop.engine import EngineLoop
 from engine.loop.routing import ORDERED_VENUES

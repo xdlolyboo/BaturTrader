@@ -8,6 +8,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 import respx
+from tg_test_helpers import TEST_ENGINE_URL, TEST_EXECUTOR_URLS
+
 from common.contracts import EmergencyCommand, EmergencyCommandEvent, StreamEnvelope
 from telegram_gw.confirm import ConfirmChallenge
 from telegram_gw.emergency import (
@@ -17,7 +19,6 @@ from telegram_gw.emergency import (
     execute_venue_kill,
 )
 from telegram_gw.venue import CANONICAL_VENUES, VENUE_SHORT_MAP
-from tg_test_helpers import TEST_ENGINE_URL, TEST_EXECUTOR_URLS
 
 
 @pytest.mark.asyncio

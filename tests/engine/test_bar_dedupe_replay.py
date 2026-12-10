@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+
 from common.contracts import MarketDataEvent, Source
 from engine.bus.dedupe import BarDeduplicator
 from engine.domain.enums import VenueId

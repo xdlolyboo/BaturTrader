@@ -12,6 +12,9 @@ from typing import Any
 
 import httpx
 import structlog
+from pydantic import ValidationError
+from redis.exceptions import RedisError
+
 from common.bus import publish_envelope
 from common.contracts import (
     CommandTarget,
@@ -21,9 +24,6 @@ from common.contracts import (
     NotificationKind,
     NotificationSeverity,
 )
-from pydantic import ValidationError
-from redis.exceptions import RedisError
-
 from telegram_gw.confirm import ConfirmChallenge
 from telegram_gw.dedup import mark_recent_operator_command
 from telegram_gw.models import (

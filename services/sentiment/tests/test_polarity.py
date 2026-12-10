@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from sentiment.nlp.cryptobert import polarity_from_probs, score_from_probs
 
 

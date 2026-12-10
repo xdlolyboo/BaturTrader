@@ -7,7 +7,6 @@ from decimal import Decimal
 from uuid import uuid4
 
 import fakeredis.aioredis
-from common.conncheck import ProbeResult
 from conftest import (
     InMemoryExecutionWriter,
     InMemoryHeartbeatWriter,
@@ -16,6 +15,9 @@ from conftest import (
     InMemorySnapshotWriter,
     make_settings,
 )
+from fastapi.testclient import TestClient
+
+from common.conncheck import ProbeResult
 from executor.adapters.fake import FakeBrokerAdapter
 from executor.domain import (
     ActionKind,
@@ -29,7 +31,6 @@ from executor.domain import (
     Venue,
 )
 from executor.main import ExecutorRuntime, bind_runtime_to_app, create_app
-from fastapi.testclient import TestClient
 
 
 def _make_admin_client(

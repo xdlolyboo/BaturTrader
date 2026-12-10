@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-from common.paper_gate import assert_paper_trading_mode
 
+from common.paper_gate import assert_paper_trading_mode
 from executor.adapters.alpaca import AlpacaPaperAdapter
 from executor.adapters.base import BrokerAdapter, ExtendedBrokerAdapter, SignedProber
 from executor.adapters.binance import BinanceTestnetAdapter

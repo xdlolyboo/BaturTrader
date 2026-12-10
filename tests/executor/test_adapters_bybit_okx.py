@@ -11,8 +11,9 @@ from decimal import Decimal
 import httpx
 import pytest
 import respx
-from common.paper_gate import PaperGateViolationError, validate_ws_url
 from conftest import InMemoryOrderStore, InMemoryPriceRepository, make_order_request, make_settings
+
+from common.paper_gate import PaperGateViolationError, validate_ws_url
 from executor.adapters.bybit import BybitTestnetAdapter
 from executor.adapters.okx import OkxDemoAdapter
 from executor.domain import (

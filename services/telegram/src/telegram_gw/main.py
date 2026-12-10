@@ -12,14 +12,14 @@ import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from common.admin import configure_fastapi_docs_kwargs
-from common.bus import create_redis_client
-from common.leader import LeaderLease
-from common.log import configure_logging
 from fastapi import FastAPI, Response, status
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from common.admin import configure_fastapi_docs_kwargs
+from common.bus import create_redis_client
+from common.leader import LeaderLease
+from common.log import configure_logging
 from telegram_gw.alerts import run_digest_fallback_scheduler, run_notifications_consumer
 from telegram_gw.bridge_reports import run_reports_bridge_consumer
 from telegram_gw.bridge_sentiment import run_sentiment_bridge_consumer

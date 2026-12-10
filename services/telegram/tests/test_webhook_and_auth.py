@@ -10,11 +10,12 @@ import pytest
 from aiogram.types import Update
 from fastapi import FastAPI, Response
 from pydantic import SecretStr
+from tg_test_helpers import make_settings
+
 from telegram_gw.auth import check_update_authorized
 from telegram_gw.main import create_app
 from telegram_gw.ratelimit import check_rate_limit
 from telegram_gw.webhook import create_webhook_router
-from tg_test_helpers import make_settings
 
 
 def _build_message_update(

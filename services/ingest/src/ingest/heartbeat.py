@@ -8,9 +8,9 @@ from collections.abc import Mapping
 
 import asyncpg
 import structlog
-from common.contracts import SOURCE_TO_VENUE_MAP, Source
 from redis.exceptions import RedisError
 
+from common.contracts import SOURCE_TO_VENUE_MAP, Source
 from ingest.config import IngestSettings
 from ingest.supervisor import LaneTelemetry
 

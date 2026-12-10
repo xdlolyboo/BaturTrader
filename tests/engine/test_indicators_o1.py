@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+
 from common.contracts import MarketDataEvent, SentimentScoreEvent, Source, SuggestedAction
 from engine.domain.bar import CanonicalBar
 from engine.domain.enums import SignalDirection

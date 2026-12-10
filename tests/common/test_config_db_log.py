@@ -6,6 +6,7 @@ import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
+
 from common.config import (
     CommonSettings,
     IngestSymbolSettings,

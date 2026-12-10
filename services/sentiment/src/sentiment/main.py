@@ -11,16 +11,16 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
 import structlog
+from fastapi import Depends, FastAPI, HTTPException, Query, Security, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel
+
 from common.bus import create_redis_client
 from common.contracts import SentimentScoreEvent
 from common.db import create_db_pool
 from common.leader import LeaderLease, resolve_lease_key
 from common.log import configure_logging
 from common.paper_gate import assert_paper_trading_mode
-from fastapi import Depends, FastAPI, HTTPException, Query, Security, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
-
 from sentiment.adapters.base import NewsAdapter
 from sentiment.adapters.cryptopanic import CryptoPanicAdapter
 from sentiment.adapters.reddit import RedditAdapter

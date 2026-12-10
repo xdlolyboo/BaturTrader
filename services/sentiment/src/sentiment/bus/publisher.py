@@ -7,11 +7,11 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime
 
+from redis.asyncio import Redis
+
 from common.bus import publish_envelope
 from common.contracts import CANONICAL_SYMBOL_RE, SentimentScoreEvent, SuggestedAction
 from common.leader import LeaderLease
-from redis.asyncio import Redis
-
 from sentiment.llm.schema import collapse_suggested_action
 from sentiment.nlp.normalize import clamp_timestamp_ms
 

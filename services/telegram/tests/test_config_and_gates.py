@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from telegram_gw.config import TelegramSettings
 from tg_test_helpers import make_settings
+
+from telegram_gw.config import TelegramSettings
 
 
 @pytest.mark.usefixtures("clean_broker_env")

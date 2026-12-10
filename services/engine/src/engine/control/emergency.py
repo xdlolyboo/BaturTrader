@@ -10,13 +10,13 @@ from typing import Any
 
 import redis.asyncio as redis
 import structlog
+from redis.exceptions import RedisError
+
 from common.contracts import (
     EmergencyCommandEvent,
     ExecutionReportEvent,
     NotificationSeverity,
 )
-from redis.exceptions import RedisError
-
 from engine.domain.enums import VenueId
 from engine.loop.lanes import VenueLane
 from engine.loop.routing import ORDERED_VENUES

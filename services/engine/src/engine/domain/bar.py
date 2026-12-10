@@ -6,9 +6,9 @@ import math
 from decimal import Decimal
 from typing import Any
 
-from common.contracts import MarketDataEvent, Source
 from pydantic import BaseModel, field_validator
 
+from common.contracts import MarketDataEvent, Source
 from engine.domain.enums import BarSource
 
 

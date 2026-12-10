@@ -9,9 +9,9 @@ from datetime import UTC, datetime
 
 import asyncpg
 import structlog
-from common.bus import publish_envelope
 from redis.exceptions import RedisError
 
+from common.bus import publish_envelope
 from ingest.config import IngestSettings
 from ingest.models import CanonicalBar
 from ingest.supervisor import LaneTelemetry

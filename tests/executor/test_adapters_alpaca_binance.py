@@ -10,8 +10,9 @@ from decimal import Decimal
 import httpx
 import pytest
 import respx
-from common.paper_gate import PaperGateViolationError
 from conftest import InMemoryOrderStore, InMemoryPriceRepository, make_order_request, make_settings
+
+from common.paper_gate import PaperGateViolationError
 from executor.adapters import build_adapter, build_adapter_by_name
 from executor.adapters.alpaca import AlpacaPaperAdapter
 from executor.adapters.binance import BinanceTestnetAdapter

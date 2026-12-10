@@ -9,8 +9,8 @@ from typing import Any
 
 import httpx
 import structlog
-from common.paper_gate import guarded_ws_connect
 
+from common.paper_gate import guarded_ws_connect
 from ingest.alpaca.decode import decode_bar, decode_quote, decode_trade, decode_unclosed_bar
 from ingest.alpaca.rest import fetch_gap_bars
 from ingest.config import IngestSettings

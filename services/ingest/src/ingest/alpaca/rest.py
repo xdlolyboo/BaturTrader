@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from common.paper_gate import guarded_async_client
-
 from ingest.alpaca.decode import decode_bar
 from ingest.models import CanonicalBar
 

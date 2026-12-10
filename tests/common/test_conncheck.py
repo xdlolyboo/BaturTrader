@@ -7,6 +7,9 @@ import ssl
 
 import httpx
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
 from common.admin import verify_ops_token
 from common.conncheck import (
     ErrorCategory,
@@ -18,8 +21,6 @@ from common.conncheck import (
     run_conncheck_suite,
     run_signed_probes,
 )
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 
 def test_error_classification_and_probe_result() -> None:

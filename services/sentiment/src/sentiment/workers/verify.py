@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 
 from common.leader import LeaderLease
-
 from sentiment.llm.verify import Tier2Verifier
 from sentiment.models import ScoredDocument, VerificationRecord
 

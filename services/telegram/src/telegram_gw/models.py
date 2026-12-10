@@ -6,9 +6,9 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from common.contracts import OrderStatus, OrderType, Side
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
+from common.contracts import OrderStatus, OrderType, Side
 from telegram_gw.venue import VenueId
 
 QuoteCurrency = Literal["USD", "USDT"]

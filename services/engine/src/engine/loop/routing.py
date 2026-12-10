@@ -5,7 +5,6 @@ from __future__ import annotations
 from enum import IntEnum
 
 from common.contracts import Source
-
 from engine.domain.enums import BarSource, VenueId
 
 ORDERED_VENUES: tuple[VenueId, ...] = (

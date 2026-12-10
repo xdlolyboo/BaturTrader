@@ -9,7 +9,6 @@ from uuid import uuid4
 
 import fakeredis.aioredis
 import pytest
-from common.leader import LeaderLease
 from conftest import (
     InMemoryExecutionWriter,
     InMemoryOrderStore,
@@ -17,6 +16,11 @@ from conftest import (
     make_order_request,
     make_settings,
 )
+from hypothesis import settings as hyp_settings
+from hypothesis import strategies as st
+from hypothesis.stateful import RuleBasedStateMachine, initialize, invariant, rule
+
+from common.leader import LeaderLease
 from executor.adapters.fake import FakeBrokerAdapter
 from executor.bus_workers import EgressPublishers
 from executor.domain import (
@@ -33,9 +37,6 @@ from executor.domain import (
 from executor.locks import KeyedLockMap
 from executor.oms import OMSEngine, OrderStateMachine
 from executor.risk import KillSwitchManager, PauseManager, PreTradeRiskEngine
-from hypothesis import settings as hyp_settings
-from hypothesis import strategies as st
-from hypothesis.stateful import RuleBasedStateMachine, initialize, invariant, rule
 
 
 class OMSStateMachineModel(RuleBasedStateMachine):
@@ -229,6 +230,8 @@ async def test_oms_idempotency_and_duplicate_exec_dedup() -> None:
 async def test_bus_workers_order_request_and_emergency_kill_and_poller_reconciler(
     fake_redis: fakeredis.aioredis.FakeRedis,
 ) -> None:
+    from conftest import InMemoryHeartbeatWriter, InMemorySnapshotWriter
+
     from common.bus import publish_envelope
     from common.contracts import (
         CommandTarget,
@@ -245,7 +248,6 @@ async def test_bus_workers_order_request_and_emergency_kill_and_poller_reconcile
     from common.contracts import (
         Side as ContractSide,
     )
-    from conftest import InMemoryHeartbeatWriter, InMemorySnapshotWriter
     from executor.bus_workers import EmergencyControlConsumer, OrderRequestConsumer
     from executor.reconcile import OrderPoller, Reconciler, calculate_realized_and_mtm_equity
 

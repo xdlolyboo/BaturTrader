@@ -7,7 +7,6 @@ from decimal import Decimal
 
 import fakeredis.aioredis
 import pytest
-from common.leader import LeaderLease
 from conftest import (
     InMemoryExecutionWriter,
     InMemoryOrderStore,
@@ -15,6 +14,8 @@ from conftest import (
     make_order_request,
     make_settings,
 )
+
+from common.leader import LeaderLease
 from executor.adapters.fake import FakeBrokerAdapter
 from executor.adapters.rules import AssetRules
 from executor.bus_workers import EgressPublishers

@@ -6,6 +6,7 @@ import asyncio
 
 import fakeredis.aioredis
 import pytest
+
 from telegram_gw.confirm import consume_confirm_challenge, create_confirm_challenge
 
 

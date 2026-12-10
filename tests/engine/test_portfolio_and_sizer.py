@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+
 from common.contracts import (
     ExecutionReportEvent,
     MarketDataEvent,
@@ -19,7 +20,6 @@ from engine.domain.enums import SignalDirection, VenueId
 from engine.domain.signal import SignalEvent
 from engine.risk.sizer import PositionSizer
 from engine.state.portfolio_view import PortfolioView
-
 from tests.engine.conftest import FakeDbPool
 
 

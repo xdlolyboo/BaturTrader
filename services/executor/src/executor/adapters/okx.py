@@ -15,6 +15,8 @@ from typing import Any, Literal
 from urllib.parse import urlencode
 
 import httpx
+from websockets.exceptions import WebSocketException
+
 from common.conncheck import ErrorCategory, ProbeResult, classify_exception, classify_http_failure
 from common.paper_gate import (
     PaperGateTransport,
@@ -22,8 +24,6 @@ from common.paper_gate import (
     guarded_ws_connect,
     validate_ws_url,
 )
-from websockets.exceptions import WebSocketException
-
 from executor.adapters.rules import (
     AssetRules,
     OkxClientIDCodec,

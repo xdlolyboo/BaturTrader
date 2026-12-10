@@ -12,13 +12,13 @@ from aiogram import Bot
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup
+
 from common.contracts import (
     ExecutionReportEvent,
     NotificationEvent,
     NotificationKind,
     SentimentScoreEvent,
 )
-
 from telegram_gw.models import (
     AdminAccountResponse,
     AdminActionsResponse,

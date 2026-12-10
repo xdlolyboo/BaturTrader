@@ -6,7 +6,6 @@ from collections.abc import AsyncIterator
 from typing import Protocol, runtime_checkable
 
 from common.conncheck import ProbeResult
-
 from executor.adapters.rules import AssetRules
 from executor.domain import (
     AccountSummary,

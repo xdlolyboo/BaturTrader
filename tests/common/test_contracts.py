@@ -7,6 +7,8 @@ import uuid
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
+
 from common.contracts import (
     CONTENT_TYPE_JSON,
     SCHEMA_VERSION,
@@ -36,7 +38,6 @@ from common.contracts import (
     make_bar_event_id,
     make_flatten_client_order_id,
 )
-from pydantic import ValidationError
 
 
 def test_enum_short_aliases_and_wire_names() -> None:

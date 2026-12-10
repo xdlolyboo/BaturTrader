@@ -5,11 +5,11 @@ from __future__ import annotations
 from decimal import Decimal
 from functools import lru_cache
 
-from common.config import parse_symbol_list
-from common.paper_gate import assert_paper_trading_mode
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from common.config import parse_symbol_list
+from common.paper_gate import assert_paper_trading_mode
 from engine.domain.enums import VenueId
 from engine.strategies.loader import DEFAULT_STRATEGY_MODULE
 

@@ -10,6 +10,7 @@ from decimal import Decimal
 import asyncpg
 import fakeredis.aioredis
 import pytest
+
 from common.contracts import Source
 from ingest.config import IngestSettings
 from ingest.models import CanonicalBar, bar_event_id

@@ -34,6 +34,9 @@ dev = [
 target-version = "py312"
 line-length = 100
 
+[tool.ruff.lint.isort]
+known-first-party = ["common", "ingest", "engine", "executor", "sentiment", "telegram_gw", "cloud_api"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

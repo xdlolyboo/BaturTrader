@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import orjson
 import redis.asyncio as redis
+
 from common.bus import get_stream_maxlen
 from common.contracts import (
     ContractModel,
@@ -16,7 +17,6 @@ from common.contracts import (
     StreamEnvelope,
     TradeSignalEvent,
 )
-
 from engine.bus.ids import client_order_id
 from engine.domain.enums import SignalDirection, VenueId
 from engine.domain.signal import SignalEvent

@@ -7,6 +7,7 @@ import uuid
 
 import fakeredis.aioredis
 import pytest
+
 from common.contracts import (
     CANONICAL_SYMBOL_RE,
     SentimentScoreEvent,

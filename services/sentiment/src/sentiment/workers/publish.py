@@ -6,10 +6,10 @@ import asyncio
 from collections import deque
 from typing import Any
 
-from common.contracts import SentimentScoreEvent, SuggestedAction
-from common.leader import LeaderLease
 from redis.asyncio import Redis
 
+from common.contracts import SentimentScoreEvent, SuggestedAction
+from common.leader import LeaderLease
 from sentiment.bus.publisher import (
     SymbolCooldownTracker,
     build_sentiment_event,

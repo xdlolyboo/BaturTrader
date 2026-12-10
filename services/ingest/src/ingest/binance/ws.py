@@ -8,8 +8,8 @@ import time
 
 import httpx
 import structlog
-from common.paper_gate import guarded_ws_connect
 
+from common.paper_gate import guarded_ws_connect
 from ingest.binance.decode import decode_closed_kline, decode_trade, decode_unclosed_kline
 from ingest.binance.rest import GeoBlockError, fetch_gap_bars
 from ingest.config import IngestSettings

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from cloud_api.main import create_app
 from fastapi.testclient import TestClient
+
+from cloud_api.main import create_app
 
 
 def test_cloud_app_healthz_and_standby_without_cloud_db(monkeypatch: pytest.MonkeyPatch) -> None:

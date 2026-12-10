@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import fakeredis.aioredis
 import pytest
+
 from common.bus import (
     STREAM_MAXLEN,
     ack_envelopes,

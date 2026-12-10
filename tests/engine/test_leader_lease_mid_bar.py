@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import httpx
 import pytest
+
 from common.contracts import MarketDataEvent, Source
 from common.leader import LeaderElector
 from engine.domain.bar import CanonicalBar

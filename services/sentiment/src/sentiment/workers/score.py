@@ -6,8 +6,8 @@ import asyncio
 
 import httpx
 import structlog
-from common.leader import LeaderLease
 
+from common.leader import LeaderLease
 from sentiment.llm.budget import CircuitBreaker
 from sentiment.models import CanonicalDocument, ScoredDocument
 from sentiment.nlp.cryptobert import CryptoBertScorer

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from common.contracts import Source
 from engine.domain.enums import BarSource, VenueId
 from engine.loop.routing import (

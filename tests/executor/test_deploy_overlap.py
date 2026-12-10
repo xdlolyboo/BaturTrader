@@ -7,7 +7,6 @@ from decimal import Decimal
 from uuid import uuid4
 
 import fakeredis.aioredis
-from common.leader import LeaderLease
 from conftest import (
     InMemoryExecutionWriter,
     InMemoryHeartbeatWriter,
@@ -17,10 +16,12 @@ from conftest import (
     make_order_request,
     make_settings,
 )
+from fastapi.testclient import TestClient
+
+from common.leader import LeaderLease
 from executor.adapters.fake import FakeBrokerAdapter
 from executor.domain import OrderState, OrderStatus, OrderType, Side, TimeInForce, Venue
 from executor.main import ExecutorRuntime, bind_runtime_to_app, create_app
-from fastapi.testclient import TestClient
 
 
 async def test_deploy_overlap_handover_preserves_open_orders_and_adopts_without_duplicates(

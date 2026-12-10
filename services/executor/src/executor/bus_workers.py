@@ -11,6 +11,8 @@ from typing import Any
 from uuid import uuid4
 
 import structlog
+from redis.asyncio import Redis
+
 from common.bus import (
     ack_envelopes,
     ensure_consumer_group,
@@ -31,8 +33,6 @@ from common.contracts import (
 from common.contracts import (
     OrderStatus as ContractOrderStatus,
 )
-from redis.asyncio import Redis
-
 from executor.domain import (
     AccountSummary,
     ExecutionReport,

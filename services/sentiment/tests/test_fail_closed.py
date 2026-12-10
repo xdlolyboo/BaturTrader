@@ -10,6 +10,7 @@ from typing import Any
 import fakeredis.aioredis
 import httpx
 import pytest
+
 from sentiment.bus.publisher import (
     STREAM_NAME,
     SymbolCooldownTracker,

@@ -6,8 +6,9 @@ import json
 import math
 from typing import Literal, Self
 
-from common.contracts import SuggestedAction
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from common.contracts import SuggestedAction
 
 SourceCredibility = Literal["HIGH", "MEDIUM", "LOW", "UNKNOWN"]
 ExpectedDuration = Literal["INTRADAY", "MULTI_DAY", "STRUCTURAL", "UNKNOWN"]

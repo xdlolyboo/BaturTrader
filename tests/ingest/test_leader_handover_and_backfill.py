@@ -9,8 +9,9 @@ import fakeredis.aioredis
 import httpx
 import pytest
 import respx
-from common.leader import LeaderLease, LeaderLeaseSupervisor
 from httpx import ASGITransport
+
+from common.leader import LeaderLease, LeaderLeaseSupervisor
 from ingest.alpaca.rest import fetch_gap_bars as alpaca_fetch_gap
 from ingest.bybit.rest import fetch_gap_bars as bybit_fetch_gap
 from ingest.config import IngestSettings

@@ -10,6 +10,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 import respx
+from tg_test_helpers import TEST_EXECUTOR_URLS
+
 from common.contracts import (
     ExecutionReportEvent,
     NotificationEvent,
@@ -26,7 +28,6 @@ from telegram_gw.alerts import (
 )
 from telegram_gw.bridge_reports import process_execution_report
 from telegram_gw.bridge_sentiment import process_sentiment_event
-from tg_test_helpers import TEST_EXECUTOR_URLS
 
 
 @pytest.mark.asyncio

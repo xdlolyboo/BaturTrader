@@ -6,7 +6,6 @@ from decimal import Decimal
 from typing import Any
 
 from common.contracts import Source
-
 from ingest.models import CanonicalBar, CanonicalTick, bar_event_id
 from ingest.symbols import to_canonical
 

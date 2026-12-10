@@ -9,8 +9,8 @@ from typing import Any
 
 import httpx
 import structlog
-from common.paper_gate import guarded_async_client
 
+from common.paper_gate import guarded_async_client
 from ingest.coingecko.limiter import TokenBucket
 from ingest.models import MacroSnapshot
 from ingest.symbols import COINGECKO_ID_BY_SYMBOL

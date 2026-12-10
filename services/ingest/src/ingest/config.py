@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from common.config import CommonSettings, parse_symbol_list
-from common.paper_gate import assert_paper_trading_mode, assert_url_allowed
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import NoDecode
+
+from common.config import CommonSettings, parse_symbol_list
+from common.paper_gate import assert_paper_trading_mode, assert_url_allowed
 
 
 def _coerce_csv_list(value: Any) -> list[str]:

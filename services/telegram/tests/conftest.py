@@ -19,9 +19,10 @@ for _p in (_TESTS_DIR, _TELEGRAM_SRC):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from tg_test_helpers import DummyBot, make_settings
+
 from telegram_gw.engine import EngineClient
 from telegram_gw.executors import ExecutorClientPool
-from tg_test_helpers import DummyBot, make_settings
 
 
 @pytest.fixture

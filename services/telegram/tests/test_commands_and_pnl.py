@@ -9,10 +9,11 @@ import httpx
 import pytest
 import respx
 from aiogram.types import Message, Update
+from tg_test_helpers import TEST_ENGINE_URL, TEST_EXECUTOR_URLS
+
 from telegram_gw.models import AdminAccountResponse
 from telegram_gw.router import build_router
 from telegram_gw.templates import format_pnl_message, send_or_edit_md_v2
-from tg_test_helpers import TEST_ENGINE_URL, TEST_EXECUTOR_URLS
 
 
 def _make_message(text: str, user_id: int = 111, chat_id: int = -100999) -> Message:

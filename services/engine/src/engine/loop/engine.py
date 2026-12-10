@@ -10,6 +10,8 @@ from typing import Any
 import asyncpg
 import redis.asyncio as redis
 import structlog
+from redis.exceptions import RedisError
+
 from common.bus import (
     ack_envelopes,
     ensure_consumer_group,
@@ -23,8 +25,6 @@ from common.contracts import (
     SentimentScoreEvent,
 )
 from common.leader import LeaderElector
-from redis.exceptions import RedisError
-
 from engine.bus.codec import (
     OrderPublisher,
     SignalPublisher,

@@ -7,6 +7,7 @@ import uuid
 from typing import Any
 
 import redis.asyncio as redis
+
 from common.bus import publish_envelope
 from common.contracts import (
     VALID_VENUES,
@@ -14,7 +15,6 @@ from common.contracts import (
     NotificationKind,
     NotificationSeverity,
 )
-
 from engine.bus.ids import ENGINE_UUID_NAMESPACE
 
 NOTIFICATIONS_STREAM = "notifications.outbound"

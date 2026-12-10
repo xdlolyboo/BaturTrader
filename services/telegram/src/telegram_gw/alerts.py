@@ -9,6 +9,9 @@ from typing import Any
 
 import structlog
 from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
+from pydantic import ValidationError
+from redis.exceptions import RedisError
+
 from common.bus import (
     ack_envelopes,
     ensure_consumer_group,
@@ -16,9 +19,6 @@ from common.bus import (
     xautoclaim_envelopes,
 )
 from common.contracts import NotificationEvent, NotificationKind, NotificationSeverity
-from pydantic import ValidationError
-from redis.exceptions import RedisError
-
 from telegram_gw.dedup import (
     claim_daily_digest,
     claim_fill_alert,
