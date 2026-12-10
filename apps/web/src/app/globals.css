@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #f7f8fc;
+  --bg-card: rgba(255, 255, 255, 0.94);
+  --bg-subtle: #f1f3f9;
+  --border-soft: rgba(15, 23, 42, 0.06);
+  --border-hover: rgba(15, 23, 42, 0.14);
+  --text-primary: #111318;
+  --text-secondary: #525866;
+  --text-muted: #7c8496;
+  --ink-pill: #111318;
+  --accent-buy: #15803d;
+  --accent-sell: #be123c;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  min-height: 100%;
+  background:
+    radial-gradient(
+      ellipse 52% 38% at 14% 6%,
+      rgba(253, 224, 238, 0.34),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 50% 38% at 88% 8%,
+      rgba(191, 219, 254, 0.36),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 64% 46% at 46% 96%,
+      rgba(233, 213, 255, 0.32),
+      transparent 74%
+    ),
+    var(--bg-canvas);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums-mono {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums-sans {
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-surface {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  box-shadow:
+    0 12px 32px -16px rgba(15, 23, 42, 0.09),
+    0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.panel-surface-interactive {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  box-shadow:
+    0 12px 32px -16px rgba(15, 23, 42, 0.09),
+    0 1px 2px rgba(15, 23, 42, 0.03);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.panel-surface-interactive:hover {
+  border-color: var(--border-hover);
+  box-shadow:
+    0 18px 38px -18px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.04);
+  transform: translateY(-1px);
+}
+
+.tape-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+
+@keyframes flash-buy {
+  0% {
+    background-color: rgba(22, 163, 74, 0.14);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes flash-sell {
+  0% {
+    background-color: rgba(225, 29, 72, 0.12);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.animate-flash-buy {
+  animation: flash-buy 550ms ease-out;
+}
+
+.animate-flash-sell {
+  animation: flash-sell 550ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .panel-surface-interactive:hover {
+    transform: none;
+  }
+  .animate-flash-buy,
+  .animate-flash-sell,
+  .animate-pulse,
+  .animate-ping {
+    animation: none !important;
+  }
+}

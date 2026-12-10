@@ -1,0 +1,30 @@
+feeds:
+  - name: coindesk
+    url: https://www.coindesk.com/arc/outboundfeeds/rss/
+    credibility: HIGH
+    poll_interval_sec: 60
+    enabled: true
+
+  - name: theblock
+    url: https://www.theblock.co/rss.xml
+    credibility: HIGH
+    poll_interval_sec: 60
+    enabled: true
+
+  - name: cointelegraph
+    url: https://cointelegraph.com/rss
+    credibility: MEDIUM
+    poll_interval_sec: 60
+    enabled: true
+
+  - name: decrypt
+    url: https://decrypt.co/feed
+    credibility: MEDIUM
+    poll_interval_sec: 60
+    enabled: true
+
+  - name: bitcoinmagazine
+    url: https://bitcoinmagazine.com/.rss/full/
+    credibility: MEDIUM
+    poll_interval_sec: 60
+    enabled: true

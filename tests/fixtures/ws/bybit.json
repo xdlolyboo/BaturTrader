@@ -1,0 +1,62 @@
+{
+  "subscribe_ack": {
+    "success": true,
+    "ret_msg": "subscribe",
+    "op": "subscribe",
+    "conn_id": "abc-123"
+  },
+  "unconfirmed_kline": {
+    "topic": "kline.1.BTCUSDT",
+    "type": "snapshot",
+    "ts": 1772668830000,
+    "data": [
+      {
+        "start": 1772668800000,
+        "end": 1772668859999,
+        "interval": "1",
+        "open": "64250.5",
+        "close": "64270.0",
+        "high": "64285.0",
+        "low": "64240.0",
+        "volume": "5.5",
+        "turnover": "353485.0",
+        "confirm": false,
+        "timestamp": 1772668830000
+      }
+    ]
+  },
+  "confirmed_kline": {
+    "topic": "kline.1.BTCUSDT",
+    "type": "snapshot",
+    "ts": 1772668860010,
+    "data": [
+      {
+        "start": 1772668800000,
+        "end": 1772668859999,
+        "interval": "1",
+        "open": "64250.50",
+        "close": "64280.00",
+        "high": "64300.00",
+        "low": "64210.00",
+        "volume": "10.00",
+        "turnover": "642701.20",
+        "confirm": true,
+        "timestamp": 1772668860005
+      }
+    ]
+  },
+  "trade": {
+    "topic": "publicTrade.ETHUSDT",
+    "type": "snapshot",
+    "ts": 1772668815000,
+    "data": [
+      {
+        "T": 1772668815000,
+        "s": "ETHUSDT",
+        "S": "Buy",
+        "v": "1.25",
+        "p": "3452.00"
+      }
+    ]
+  }
+}

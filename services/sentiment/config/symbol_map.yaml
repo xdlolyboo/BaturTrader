@@ -1,0 +1,33 @@
+aliases:
+  BTC: BTC
+  XBT: BTC
+  BITCOIN: BTC
+  BTCUSD: BTC/USD
+  BTCUSDT: BTC/USDT
+  BTC-USD: BTC/USD
+  BTC-USDT: BTC/USDT
+  BTC/USD: BTC/USD
+  BTC/USDT: BTC/USDT
+  ETH: ETH
+  ETHEREUM: ETH
+  ETHUSD: ETH/USD
+  ETHUSDT: ETH/USDT
+  ETH-USD: ETH/USD
+  ETH-USDT: ETH/USDT
+  ETH/USD: ETH/USD
+  ETH/USDT: ETH/USDT
+  # Non-universe aliases may resolve for audit, but are not quote-family expanded.
+  SOL: SOL
+  DOGE: DOGE
+
+v1_quote_families:
+  BTC:
+    - BTC/USD
+    - BTC/USDT
+  ETH:
+    - ETH/USD
+    - ETH/USDT
+
+v1_primary_pair:
+  BTC: BTC/USD
+  ETH: ETH/USD

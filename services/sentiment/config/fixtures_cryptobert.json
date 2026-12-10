@@ -1,0 +1,25 @@
+{
+  "model_id": "ElKulako/cryptobert",
+  "labels": ["Bearish", "Neutral", "Bullish"],
+  "fixtures": [
+    {
+      "id": "fixture_bullish",
+      "text": "SEC officially approves spot Ethereum ETFs for immediate exchange listing $ETH",
+      "expected_label": "Bullish",
+      "min_polarity": 0.25
+    },
+    {
+      "id": "fixture_bearish",
+      "text": "Major DeFi bridge exploited for $200M as attacker drains ETH liquidity pools",
+      "expected_label": "Bearish",
+      "max_polarity": -0.25
+    },
+    {
+      "id": "fixture_neutral",
+      "text": "Bitcoin trading volume remains unchanged ahead of tomorrow's scheduled protocol call",
+      "expected_label": "Neutral",
+      "min_polarity": -0.35,
+      "max_polarity": 0.35
+    }
+  ]
+}

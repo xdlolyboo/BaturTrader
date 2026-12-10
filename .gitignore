@@ -1,0 +1,57 @@
+# ==============================================================================
+# BaturTrade — Git Ignore Rules (Open-Core & Secret Protection Lock)
+# ==============================================================================
+
+# 1. Environment & Secret Files (NEVER commit real keys or tokens)
+.env
+.env.*
+deploy/.env*
+apps/web/.env*
+!*.example
+!.env.example
+!deploy/.env.*.example
+!apps/web/.env.example
+*.pem
+*.key
+*.p12
+
+# 2. Private Decision Engine Alpha & Strategy Tuning (NEVER on public GitHub)
+services/engine/src/*/strategies/private/
+services/engine_private/
+private_strategies/
+*.alpha.yaml
+*.strategy.toml
+
+# 3. Python / uv / Tooling
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.fastapicloud/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# 4. Node.js / Next.js / Vercel (apps/web)
+.pnpm-store/
+.vercel/
+apps/web/node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/.vercel/
+apps/web/tsconfig.tsbuildinfo
+apps/web/_tmp_*
+
+# 5. OS, Editor & Internal Planning Specs
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+AGENT_*.md

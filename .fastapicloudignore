@@ -1,0 +1,10 @@
+# Exclude frontend, tests, planning specs, and local Docker tooling from FastAPI Cloud backend uploads
+apps/
+tests/
+deploy/
+docs/
+.github/
+.pnpm-store/
+.hypothesis/
+AGENT_*.md
+Makefile

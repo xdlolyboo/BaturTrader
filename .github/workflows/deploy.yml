@@ -1,0 +1,191 @@
+name: Deploy (Supabase + FastAPI Cloud + Vercel)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_migrations:
+        description: "Run Alembic migrations against Supabase DIRECT_URL"
+        type: boolean
+        default: false
+      deploy_backend:
+        description: "Force FastAPI Cloud backend deployment"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci-gate:
+    name: CI Quality & Security Gate
+    uses: ./.github/workflows/ci.yml
+
+  detect-changes:
+    name: Detect Changed Components
+    needs: ci-gate
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      migrations: ${{ steps.filter.outputs.migrations }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "backend=${{ inputs.deploy_backend }}" >> "$GITHUB_OUTPUT"
+            echo "migrations=${{ inputs.run_migrations }}" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "ALL")
+          echo "Changed files:"
+          echo "$CHANGED"
+          if echo "$CHANGED" | grep -qE '^(ALL|packages/|services/|pyproject\.toml|uv\.lock|\.fastapicloudignore)'; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$CHANGED" | grep -qE '^(ALL|migrations/|alembic\.ini)'; then
+            echo "migrations=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrations=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$CHANGED" | grep -qE '^(ALL|apps/web/)'; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  migrate-supabase:
+    name: Apply Supabase Migrations
+    needs: [ci-gate, detect-changes]
+    if: needs.detect-changes.outputs.migrations == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check DIRECT_URL secret
+        id: check
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "DIRECT_URL secret not configured — skipping automatic migration."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up uv
+        if: steps.check.outputs.configured == 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Run Alembic upgrade head
+        if: steps.check.outputs.configured == 'true'
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          uv python install 3.12
+          uv sync --frozen --package batur-common
+          uv run alembic upgrade head
+
+  deploy-backend:
+    name: Deploy Backend to FastAPI Cloud
+    needs: [ci-gate, detect-changes, migrate-supabase]
+    if: >-
+      always() &&
+      needs.ci-gate.result == 'success' &&
+      (needs.migrate-supabase.result == 'success' || needs.migrate-supabase.result == 'skipped') &&
+      needs.detect-changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check FastAPI Cloud credentials
+        id: check
+        env:
+          FASTAPI_CLOUD_TOKEN: ${{ secrets.FASTAPI_CLOUD_TOKEN }}
+          FASTAPI_CLOUD_APP_ID: ${{ secrets.FASTAPI_CLOUD_APP_ID }}
+        run: |
+          if [ -z "$FASTAPI_CLOUD_TOKEN" ] || [ -z "$FASTAPI_CLOUD_APP_ID" ]; then
+            echo "::warning::FASTAPI_CLOUD_TOKEN or FASTAPI_CLOUD_APP_ID secret missing — skipping FastAPI Cloud deploy."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python 3.12
+        if: steps.check.outputs.configured == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FastAPI Cloud CLI
+        if: steps.check.outputs.configured == 'true'
+        run: pip install --no-cache-dir "fastapi-cloud-cli>=0.13.0"
+
+      - name: Deploy baturtrade-api to FastAPI Cloud
+        if: steps.check.outputs.configured == 'true'
+        env:
+          FASTAPI_CLOUD_TOKEN: ${{ secrets.FASTAPI_CLOUD_TOKEN }}
+          FASTAPI_CLOUD_APP_ID: ${{ secrets.FASTAPI_CLOUD_APP_ID }}
+        run: fastapi deploy --app-id "$FASTAPI_CLOUD_APP_ID" --json
+
+      - name: Verify backend /healthz
+        if: steps.check.outputs.configured == 'true' && vars.BACKEND_HEALTH_URL != ''
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 "${{ vars.BACKEND_HEALTH_URL }}"
+          echo ""
+
+  # Note: Vercel's native Git integration automatically builds and deploys `apps/web`
+  # on every push to `main` (and creates PR previews). Enable this optional CI-driven
+  # prebuilt job only if you set VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_PROJECT_ID
+  # and disable Vercel's automatic Git deployments to avoid duplicate builds.
+  deploy-frontend-ci:
+    name: Deploy Frontend to Vercel (Optional Prebuilt CI)
+    needs: [ci-gate, detect-changes]
+    if: needs.detect-changes.outputs.frontend == 'true' && vars.VERCEL_DEPLOY_FROM_CI == 'true'
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@41
+
+      - name: Pull Vercel production environment
+        run: vercel pull --yes --environment=production --cwd apps/web
+
+      - name: Build prebuilt production bundle
+        run: vercel build --prod --cwd apps/web
+
+      - name: Deploy prebuilt output to Vercel
+        run: vercel deploy --prebuilt --prod --cwd apps/web

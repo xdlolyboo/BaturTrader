@@ -1,0 +1,110 @@
+[
+  {
+    "name": "unverified_influencer_dump",
+    "input": {
+      "source": "reddit",
+      "url": "https://reddit.com/r/ethtrader/comments/example1",
+      "published_at": "2026-10-21T12:00:00Z",
+      "symbols": "ETH/USD, ETH/USDT",
+      "headline": "whale told me ETH goes to 200 this week dump now",
+      "body_excerpt": "",
+      "label": "Bearish",
+      "polarity": -0.82,
+      "p_bear": 0.88,
+      "p_neutral": 0.06,
+      "p_bull": 0.06
+    },
+    "output": {
+      "is_confirmed_development": false,
+      "is_unverified_fud_or_rumor": true,
+      "source_credibility": "LOW",
+      "expected_duration": "UNKNOWN",
+      "legitimacy_score": 0.08,
+      "urgency_weight": 0.05,
+      "suggested_action": "IGNORE",
+      "rationale_short": "Anonymous rumor with no primary source; not actionable.",
+      "entities": ["ETH/USD", "ETH/USDT"]
+    }
+  },
+  {
+    "name": "vague_hype_no_facts",
+    "input": {
+      "source": "reddit",
+      "url": "https://reddit.com/r/Bitcoin/comments/example2",
+      "published_at": "2026-10-21T12:05:00Z",
+      "symbols": "BTC/USD, BTC/USDT",
+      "headline": "Something big coming for BTC",
+      "body_excerpt": "",
+      "label": "Bullish",
+      "polarity": 0.74,
+      "p_bear": 0.05,
+      "p_neutral": 0.16,
+      "p_bull": 0.79
+    },
+    "output": {
+      "is_confirmed_development": false,
+      "is_unverified_fud_or_rumor": true,
+      "source_credibility": "UNKNOWN",
+      "expected_duration": "UNKNOWN",
+      "legitimacy_score": 0.12,
+      "urgency_weight": 0.05,
+      "suggested_action": "IGNORE",
+      "rationale_short": "Vague hype claim with no verifiable event or named source.",
+      "entities": ["BTC/USD", "BTC/USDT"]
+    }
+  },
+  {
+    "name": "confirmed_high_urgency_etf",
+    "input": {
+      "source": "rss",
+      "url": "https://www.coindesk.com/example-etf",
+      "published_at": "2026-10-21T12:10:00Z",
+      "symbols": "ETH/USD, ETH/USDT",
+      "headline": "SEC approves spot ETH ETFs for listing tomorrow",
+      "body_excerpt": "The U.S. Securities and Exchange Commission issued formal approval orders for spot Ethereum exchange-traded funds.",
+      "label": "Bullish",
+      "polarity": 0.91,
+      "p_bear": 0.02,
+      "p_neutral": 0.05,
+      "p_bull": 0.93
+    },
+    "output": {
+      "is_confirmed_development": true,
+      "is_unverified_fud_or_rumor": false,
+      "source_credibility": "HIGH",
+      "expected_duration": "STRUCTURAL",
+      "legitimacy_score": 0.94,
+      "urgency_weight": 0.88,
+      "suggested_action": "BULLISH_IMPULSE",
+      "rationale_short": "Formal SEC approval order reported by high-credibility outlet.",
+      "entities": ["SEC", "ETH/USD", "ETH/USDT"]
+    }
+  },
+  {
+    "name": "stale_recycled_news",
+    "input": {
+      "source": "rss",
+      "url": "https://decrypt.co/example-stale",
+      "published_at": "2026-10-20T01:00:00Z",
+      "symbols": "BTC/USD, BTC/USDT",
+      "headline": "Retrospective on last year's Bitcoin halving supply shock",
+      "body_excerpt": "Looking back at the past halving cycle and miner revenue changes.",
+      "label": "Bullish",
+      "polarity": 0.72,
+      "p_bear": 0.05,
+      "p_neutral": 0.18,
+      "p_bull": 0.77
+    },
+    "output": {
+      "is_confirmed_development": true,
+      "is_unverified_fud_or_rumor": false,
+      "source_credibility": "MEDIUM",
+      "expected_duration": "UNKNOWN",
+      "legitimacy_score": 0.55,
+      "urgency_weight": 0.15,
+      "suggested_action": "NO_TRADE_OVERLAY",
+      "rationale_short": "Stale retrospective article; no breaking catalyst.",
+      "entities": ["BTC/USD", "BTC/USDT"]
+    }
+  }
+]

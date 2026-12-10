@@ -1,0 +1,1 @@
+"""BaturTrade sentiment pipeline."""

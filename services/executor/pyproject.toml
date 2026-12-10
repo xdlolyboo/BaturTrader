@@ -1,0 +1,30 @@
+[project]
+name = "batur-executor"
+version = "0.1.0"
+description = "BaturTrade venue-isolated paper execution engine"
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg>=0.30.0,<1.0.0",
+    "batur-common",
+    "fastapi[standard]>=0.115.0,<1.0.0",
+    "httpx>=0.28.0,<1.0.0",
+    "pydantic>=2.10.0,<3.0.0",
+    "pydantic-settings>=2.6.0,<3.0.0",
+    "redis>=5.2.0,<6.0.0",
+    "structlog>=24.4.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "websockets>=13.1,<15.0",
+]
+
+[tool.fastapi]
+entrypoint = "executor.main:app"
+
+[tool.uv.sources]
+batur-common = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/executor"]

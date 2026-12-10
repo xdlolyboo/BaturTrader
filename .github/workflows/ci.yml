@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-guard:
+    name: Secret & Open-Core Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no secret env files or private strategies are tracked
+        run: |
+          set -euo pipefail
+          FORBIDDEN=$(git ls-files | grep -E '(^\.env($|\.)|^deploy/\.env\.[^.]+$|^apps/web/\.env\.local$|^services/engine/src/engine/strategies/private/)' | grep -v '\.example$' || true)
+          if [ -n "$FORBIDDEN" ]; then
+            echo "ERROR: Forbidden secret or private strategy files are tracked in git:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+          echo "Tracked file tree is clean."
+
+      - name: Verify apps/web has zero private table or secret references
+        run: |
+          set -euo pipefail
+          if grep -rnE 'strategy_signals|sentiment_scores|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|OPS_CONTROL_TOKEN|REDIS_URL|DATABASE_URL' apps/web/src; then
+            echo "ERROR: Forbidden secret or private table identifier detected in apps/web/src!"
+            exit 1
+          fi
+          echo "Web showcase boundary is clean."
+
+  python-checks:
+    name: Python Lint, Types & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12 & sync workspace
+        run: |
+          uv python install 3.12
+          uv sync --frozen --all-packages
+
+      - name: Ruff lint
+        run: uv run ruff check packages services tests migrations
+
+      - name: Mypy typecheck
+        run: uv run mypy packages services
+
+      - name: Pytest suite
+        run: uv run pytest
+
+  web-checks:
+    name: Web UI Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install web dependencies
+        run: pnpm --dir apps/web install --frozen-lockfile
+
+      - name: TypeScript typecheck
+        run: pnpm --dir apps/web typecheck
+
+      - name: Vitest unit tests
+        run: pnpm --dir apps/web test
+
+      - name: Next.js production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+          NEXT_PUBLIC_GITHUB_REPO_URL: https://github.com/xdlolyboo/BaturTrader
+          NEXT_PUBLIC_SHOWCASE_TITLE: BaturTrade Live
+        run: pnpm --dir apps/web build

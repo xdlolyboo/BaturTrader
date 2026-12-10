@@ -1,0 +1,578 @@
+# deploy/docker-compose.yml — Local Dev & VPS Fallback Topology
+name: baturtrade
+
+x-python-build: &python-build
+  context: ..
+  dockerfile: deploy/Dockerfile
+
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: batur
+      POSTGRES_PASSWORD: batur
+      POSTGRES_DB: baturtrade
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U batur -d baturtrade"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - batur_net
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - batur_net
+
+  migrate:
+    image: baturtrade-app:local
+    build: *python-build
+    command: ["uv", "run", "alembic", "upgrade", "head"]
+    env_file:
+      - .env.shared
+    environment:
+      DATABASE_URL: postgresql://batur:batur@postgres:5432/baturtrade
+      DIRECT_URL: postgresql://batur:batur@postgres:5432/baturtrade
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - batur_net
+    restart: "no"
+
+  ingest:
+    image: baturtrade-app:local
+    build: *python-build
+    command:
+      [
+        "uv",
+        "run",
+        "--package",
+        "batur-ingest",
+        "fastapi",
+        "run",
+        "services/ingest/src/ingest/main.py",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8080",
+      ]
+    restart: unless-stopped
+    env_file:
+      - .env.shared
+      - .env.ingest
+    environment:
+      SERVICE_NAME: ingest
+      TRADING_MODE: paper
+      DATABASE_URL: postgresql://batur:batur@postgres:5432/baturtrade
+      POSTGRES_DSN: postgresql://batur:batur@postgres:5432/baturtrade
+      REDIS_URL: redis://redis:6379/0
+      INGEST_HEALTH_ADDR: ":8080"
+      INGEST_SYMBOLS_ALPACA_PAPER: "BTC/USD,ETH/USD"
+      INGEST_SYMBOLS_BINANCE_TESTNET: "BTC/USDT,ETH/USDT"
+      INGEST_SYMBOLS_BYBIT_TESTNET: "BTC/USDT,ETH/USDT"
+      INGEST_SYMBOLS_OKX_DEMO: "BTC/USDT,ETH/USDT"
+      ALPACA_DATA_WSS_URL: wss://stream.data.alpaca.markets/v1beta3/crypto/us
+      ALPACA_DATA_REST_URL: https://data.alpaca.markets/v1beta3/crypto/us
+      BINANCE_REST_URL: https://testnet.binance.vision/api
+      BINANCE_WS_URL: wss://stream.testnet.binance.vision/ws
+      BYBIT_REST_URL: https://api-testnet.bybit.com
+      BYBIT_WS_PUBLIC_URL: wss://stream-testnet.bybit.com/v5/public/spot
+      OKX_REST_URL: https://openapi.okx.com
+      OKX_WS_PUBLIC_URL: wss://wspap.okx.com:8443/ws/v5/public
+      OKX_WS_BUSINESS_URL: wss://wspap.okx.com:8443/ws/v5/business
+      # Explicit CEX trade-secret blanking on ingest (§5.2)
+      BINANCE_API_KEY: ""
+      BINANCE_API_SECRET: ""
+      BYBIT_API_KEY: ""
+      BYBIT_API_SECRET: ""
+      OKX_API_KEY: ""
+      OKX_API_SECRET: ""
+      OKX_API_PASSPHRASE: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - batur_net
+
+  engine:
+    image: baturtrade-app:local
+    build: *python-build
+    command:
+      [
+        "uv",
+        "run",
+        "--package",
+        "batur-engine",
+        "fastapi",
+        "run",
+        "services/engine/src/engine/main.py",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8086",
+      ]
+    restart: unless-stopped
+    env_file:
+      - .env.shared
+    environment:
+      SERVICE_NAME: engine
+      TRADING_MODE: paper
+      DATABASE_URL: postgresql://batur:batur@postgres:5432/baturtrade
+      POSTGRES_DSN: postgresql://batur:batur@postgres:5432/baturtrade
+      REDIS_URL: redis://redis:6379/0
+      ENGINE_HEALTH_ADDR: ":8086"
+      # Engine holds zero exchange API keys (§5.2)
+      ALPACA_API_KEY: ""
+      ALPACA_API_SECRET: ""
+      BINANCE_API_KEY: ""
+      BINANCE_API_SECRET: ""
+      BYBIT_API_KEY: ""
+      BYBIT_API_SECRET: ""
+      OKX_API_KEY: ""
+      OKX_API_SECRET: ""
+      OKX_API_PASSPHRASE: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8086/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - batur_net
+
+  executor-alpaca:
+    image: baturtrade-app:local
+    build: *python-build
+    command:
+      [
+        "uv",
+        "run",
+        "--package",
+        "batur-executor",
+        "fastapi",
+        "run",
+        "services/executor/src/executor/main.py",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8081",
+      ]
+    restart: unless-stopped
+    env_file:
+      - .env.shared
+      - .env.alpaca
+    environment:
+      SERVICE_NAME: executor-alpaca
+      TRADING_MODE: paper
+      EXECUTOR_BROKER: alpaca_paper
+      EXECUTOR_ADMIN_ADDR: ":8081"
+      DATABASE_URL: postgresql://batur:batur@postgres:5432/baturtrade
+      POSTGRES_DSN: postgresql://batur:batur@postgres:5432/baturtrade
+      REDIS_URL: redis://redis:6379/0
+      ALPACA_IS_PAPER: "true"
+      ALPACA_TRADE_API_URL: https://paper-api.alpaca.markets
+      ALPACA_TRADE_WSS_URL: wss://paper-api.alpaca.markets/stream
+      # Unset foreign venue credentials (§5.2)
+      BINANCE_API_KEY: ""
+      BINANCE_API_SECRET: ""
+      BYBIT_API_KEY: ""
+      BYBIT_API_SECRET: ""
+      OKX_API_KEY: ""
+      OKX_API_SECRET: ""
+      OKX_API_PASSPHRASE: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - batur_net
+
+  executor-binance:
+    image: baturtrade-app:local
+    build: *python-build
+    command:
+      [
+        "uv",
+        "run",
+        "--package",
+        "batur-executor",
+        "fastapi",
+        "run",
+        "services/executor/src/executor/main.py",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8082",
+      ]
+    restart: unless-stopped
+    env_file:
+      - .env.shared
+      - .env.binance
+    environment:
+      SERVICE_NAME: executor-binance
+      TRADING_MODE: paper
+      EXECUTOR_BROKER: binance_testnet
+      EXECUTOR_ADMIN_ADDR: ":8082"
+      DATABASE_URL: postgresql://batur:batur@postgres:5432/baturtrade
+      POSTGRES_DSN: postgresql://batur:batur@postgres:5432/baturtrade
+      REDIS_URL: redis://redis:6379/0
+      BINANCE_REST_URL: https://testnet.binance.vision/api
+      BINANCE_WS_URL: wss://stream.testnet.binance.vision/ws
+      BINANCE_WS_API_URL: wss://ws-api.testnet.binance.vision/ws-api/v3
+      # Unset foreign venue credentials (§5.2)
+      ALPACA_API_KEY: ""
+      ALPACA_API_SECRET: ""
+      BYBIT_API_KEY: ""
+      BYBIT_API_SECRET: ""
+      OKX_API_KEY: ""
+      OKX_API_SECRET: ""
+      OKX_API_PASSPHRASE: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8082/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - batur_net
+
+  executor-bybit:
+    image: baturtrade-app:local
+    build: *python-build
+    command:
+      [
+        "uv",
+        "run",
+        "--package",
+        "batur-executor",
+        "fastapi",
+        "run",
+        "services/executor/src/executor/main.py",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8083",
+      ]
+    restart: unless-stopped
+    env_file:
+      - .env.shared
+      - .env.bybit
+    environment:
+      SERVICE_NAME: executor-bybit
+      TRADING_MODE: paper
+      EXECUTOR_BROKER: bybit_testnet
+      EXECUTOR_ADMIN_ADDR: ":8083"
+      DATABASE_URL: postgresql://batur:batur@postgres:5432/baturtrade
+      POSTGRES_DSN: postgresql://batur:batur@postgres:5432/baturtrade
+      REDIS_URL: redis://redis:6379/0
+      BYBIT_REST_URL: https://api-testnet.bybit.com
+      BYBIT_WS_PUBLIC_URL: wss://stream-testnet.bybit.com/v5/public/spot
+      BYBIT_WS_PRIVATE_URL: wss://stream-testnet.bybit.com/v5/private
+      # Unset foreign venue credentials (§5.2)
+      ALPACA_API_KEY: ""
+      ALPACA_API_SECRET: ""
+      BINANCE_API_KEY: ""
+      BINANCE_API_SECRET: ""
+      OKX_API_KEY: ""
+      OKX_API_SECRET: ""
+      OKX_API_PASSPHRASE: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8083/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - batur_net
+
+  executor-okx:
+    image: baturtrade-app:local
+    build: *python-build
+    command:
+      [
+        "uv",
+        "run",
+        "--package",
+        "batur-executor",
+        "fastapi",
+        "run",
+        "services/executor/src/executor/main.py",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8084",
+      ]
+    restart: unless-stopped
+    env_file:
+      - .env.shared
+      - .env.okx
+    environment:
+      SERVICE_NAME: executor-okx
+      TRADING_MODE: paper
+      EXECUTOR_BROKER: okx_demo
+      EXECUTOR_ADMIN_ADDR: ":8084"
+      DATABASE_URL: postgresql://batur:batur@postgres:5432/baturtrade
+      POSTGRES_DSN: postgresql://batur:batur@postgres:5432/baturtrade
+      REDIS_URL: redis://redis:6379/0
+      OKX_REST_URL: https://openapi.okx.com
+      OKX_WS_PRIVATE_URL: wss://wspap.okx.com:8443/ws/v5/private
+      OKX_SIMULATED_TRADING: "1"
+      # Unset foreign venue credentials (§5.2)
+      ALPACA_API_KEY: ""
+      ALPACA_API_SECRET: ""
+      BINANCE_API_KEY: ""
+      BINANCE_API_SECRET: ""
+      BYBIT_API_KEY: ""
+      BYBIT_API_SECRET: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8084/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - batur_net
+
+  telegram:
+    image: baturtrade-app:local
+    build: *python-build
+    command:
+      [
+        "uv",
+        "run",
+        "--package",
+        "batur-telegram",
+        "fastapi",
+        "run",
+        "services/telegram/src/telegram_gw/main.py",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8085",
+      ]
+    restart: unless-stopped
+    env_file:
+      - .env.shared
+      - .env.telegram
+    environment:
+      SERVICE_NAME: telegram
+      TRADING_MODE: paper
+      TELEGRAM_MODE: polling
+      REDIS_URL: redis://redis:6379/0
+      TELEGRAM_HEALTH_ADDR: ":8085"
+      ENGINE_HEALTH_URL: http://engine:8086
+      INGEST_HEALTH_URL: http://ingest:8080
+      EXECUTOR_ADMIN_URLS: alpaca_paper=http://executor-alpaca:8081,binance_testnet=http://executor-binance:8082,bybit_testnet=http://executor-bybit:8083,okx_demo=http://executor-okx:8084
+      # Strict §5.2 lock: Telegram never receives any broker API keys
+      ALPACA_API_KEY: ""
+      ALPACA_API_SECRET: ""
+      BINANCE_API_KEY: ""
+      BINANCE_API_SECRET: ""
+      BYBIT_API_KEY: ""
+      BYBIT_API_SECRET: ""
+      OKX_API_KEY: ""
+      OKX_API_SECRET: ""
+      OKX_API_PASSPHRASE: ""
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8085/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - batur_net
+
+  sentiment:
+    image: baturtrade-app:local
+    build: *python-build
+    command:
+      [
+        "uv",
+        "run",
+        "--package",
+        "batur-sentiment",
+        "fastapi",
+        "run",
+        "services/sentiment/src/sentiment/main.py",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8087",
+      ]
+    restart: unless-stopped
+    env_file:
+      - .env.shared
+    environment:
+      SERVICE_NAME: sentiment
+      TRADING_MODE: paper
+      DATABASE_URL: postgresql://batur:batur@postgres:5432/baturtrade
+      POSTGRES_DSN: postgresql://batur:batur@postgres:5432/baturtrade
+      REDIS_URL: redis://redis:6379/0
+      SENTIMENT_ENABLED: "false"
+      SENTIMENT_BERT_BACKEND: onnx_int8
+      # Sentiment holds zero exchange API keys (§5.2)
+      ALPACA_API_KEY: ""
+      ALPACA_API_SECRET: ""
+      BINANCE_API_KEY: ""
+      BINANCE_API_SECRET: ""
+      BYBIT_API_KEY: ""
+      BYBIT_API_SECRET: ""
+      OKX_API_KEY: ""
+      OKX_API_SECRET: ""
+      OKX_API_PASSPHRASE: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8087/healthz', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - batur_net
+
+  showcase-sync:
+    image: baturtrade-app:local
+    build: *python-build
+    command: ["python", "scripts/sync_supabase_showcase.py"]
+    restart: unless-stopped
+    env_file:
+      - .env.sync
+    environment:
+      DATABASE_URL: postgresql://batur:batur@postgres:5432/baturtrade
+      SHOWCASE_SYNC_INTERVAL_S: "5.0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - batur_net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  batur_net:
+    driver: bridge

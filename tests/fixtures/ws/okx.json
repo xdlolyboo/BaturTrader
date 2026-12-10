@@ -1,0 +1,64 @@
+{
+  "subscribe_ack": {
+    "id": "ingest-okx-candles",
+    "event": "subscribe",
+    "arg": {
+      "channel": "candle1m",
+      "instId": "BTC-USDT"
+    }
+  },
+  "unconfirmed_candle": {
+    "arg": {
+      "channel": "candle1m",
+      "instId": "BTC-USDT"
+    },
+    "data": [
+      [
+        "1772668800000",
+        "64250.50",
+        "64290.00",
+        "64230.00",
+        "64265.00",
+        "4.00",
+        "257060.00",
+        "257060.00",
+        "0"
+      ]
+    ]
+  },
+  "confirmed_candle": {
+    "arg": {
+      "channel": "candle1m",
+      "instId": "BTC-USDT"
+    },
+    "data": [
+      [
+        "1772668800000",
+        "64250.50",
+        "64300.00",
+        "64210.00",
+        "64280.00",
+        "8.00",
+        "514160.96",
+        "514160.96",
+        "1"
+      ]
+    ]
+  },
+  "trade": {
+    "arg": {
+      "channel": "trades",
+      "instId": "ETH-USDT"
+    },
+    "data": [
+      {
+        "instId": "ETH-USDT",
+        "tradeId": "778899",
+        "px": "3451.10",
+        "sz": "0.80",
+        "side": "sell",
+        "ts": "1772668820000"
+      }
+    ]
+  }
+}

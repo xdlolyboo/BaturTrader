@@ -1,0 +1,15 @@
+SOURCE: {source}
+URL: {url}
+PUBLISHED_AT_UTC: {published_at}
+SYMBOLS: {symbols}
+HEADLINE: {headline}
+BODY_EXCERPT: {body_excerpt}
+
+CRYPTOBERT_LABEL: {label}
+CRYPTOBERT_POLARITY: {polarity}
+CRYPTOBERT_PROBS: bear={p_bear} neutral={p_neutral} bull={p_bull}
+
+Return JSON with:
+is_confirmed_development, is_unverified_fud_or_rumor, source_credibility,
+expected_duration, legitimacy_score, urgency_weight, suggested_action,
+rationale_short, entities.
