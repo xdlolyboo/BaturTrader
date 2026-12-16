@@ -170,7 +170,18 @@ async def supervise(
         started = time.monotonic()
         try:
             await factory()
-            attempt = 0
+            if stop.is_set():
+                return
+            if time.monotonic() - started >= reset_after_s:
+                attempt = 0
+                delay = base_delay
+            else:
+                delay = min(max_delay, base_delay * (2 ** min(attempt, 6)))
+                attempt += 1
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=delay)
+            except TimeoutError:
+                pass
         except asyncio.CancelledError:
             raise
         except Exception as exc:

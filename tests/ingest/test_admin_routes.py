@@ -148,3 +148,28 @@ async def test_coingecko_poller_429_backoff_and_cache(
     assert "BTC/USD" in snapshots
     assert "BTC/USDT" in snapshots
     assert snapshots["BTC/USD"].btc_dominance_pct == Decimal("52.1")
+
+
+@pytest.mark.asyncio
+async def test_disabled_coingecko_poller_waits_for_stop_without_spinning() -> None:
+    """Disabled CoinGeckoPoller under supervise() must block on stop instead of busy-looping."""
+    import asyncio
+
+    from ingest.supervisor import supervise
+
+    calls = 0
+    poller = CoinGeckoPoller(ids=["bitcoin"], period_s=60.0, api_key="")
+    stop = asyncio.Event()
+
+    async def _run() -> None:
+        nonlocal calls
+        calls += 1
+        await poller.run(stop)
+
+    task = asyncio.create_task(supervise("coingecko.poll", _run, stop, base_delay=0.05))
+    await asyncio.sleep(0.05)
+    assert calls == 1
+    assert not task.done()
+    stop.set()
+    await asyncio.wait_for(task, timeout=1.0)
+    assert calls == 1

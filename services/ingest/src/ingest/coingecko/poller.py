@@ -50,6 +50,7 @@ class CoinGeckoPoller:
     async def run(self, stop: asyncio.Event) -> None:
         if not self.enabled():
             logger.warning("coingecko_poller_disabled_no_key_or_ids")
+            await stop.wait()
             return
         while not stop.is_set():
             try:
