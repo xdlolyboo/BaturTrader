@@ -37,6 +37,38 @@ DO UPDATE SET
 RETURNING (xmax = 0) AS inserted;
 """
 
+UPSERT_BARS_BATCH_SQL = """
+INSERT INTO market_candles (
+    ts, symbol, timeframe, open, high, low, close, volume, vwap, exchange, source, event_id
+)
+SELECT *
+FROM unnest(
+    $1::timestamptz[],
+    $2::text[],
+    $3::text[],
+    $4::numeric[],
+    $5::numeric[],
+    $6::numeric[],
+    $7::numeric[],
+    $8::numeric[],
+    $9::numeric[],
+    $10::text[],
+    $11::text[],
+    $12::uuid[]
+)
+ON CONFLICT (symbol, timeframe, ts, source)
+DO UPDATE SET
+    open = EXCLUDED.open,
+    high = EXCLUDED.high,
+    low = EXCLUDED.low,
+    close = EXCLUDED.close,
+    volume = EXCLUDED.volume,
+    vwap = COALESCE(EXCLUDED.vwap, market_candles.vwap),
+    exchange = EXCLUDED.exchange,
+    event_id = COALESCE(market_candles.event_id, EXCLUDED.event_id)
+RETURNING symbol, ts, (xmax = 0) AS inserted;
+"""
+
 _PG_RETRY_SCHEDULE_S: tuple[float, ...] = (0.1, 0.25, 0.5, 1.0, 2.0, 5.0)
 
 
@@ -143,6 +175,12 @@ class SourceFlusher:
         stop: asyncio.Event,
     ) -> list[CanonicalBar]:
         """Retry transient Postgres / Supavisor pooler failures without dropping bars."""
+        # Deduplicate intra-batch PK collisions so ON CONFLICT DO UPDATE never affects a row twice
+        dedup_map: dict[tuple[str, str, int, str], CanonicalBar] = {}
+        for bar in batch:
+            dedup_map[(bar.symbol, bar.timeframe, bar.timestamp_ms, bar.source_wire)] = bar
+        deduped = list(dedup_map.values())
+
         attempt = 0
         while not stop.is_set():
             try:
@@ -152,36 +190,71 @@ class SourceFlusher:
                     self._pool.acquire() as conn,  # type: ignore[attr-defined]
                     conn.transaction(),
                 ):
-                    for bar in batch:
-                        ts_dt = datetime.fromtimestamp(
-                            bar.timestamp_ms / 1000.0,
-                            tz=UTC,
+                    if len(deduped) > 1 and hasattr(conn, "fetch"):
+                        rows = await conn.fetch(
+                            UPSERT_BARS_BATCH_SQL,
+                            [datetime.fromtimestamp(b.timestamp_ms / 1000.0, tz=UTC) for b in deduped],
+                            [b.symbol for b in deduped],
+                            [b.timeframe for b in deduped],
+                            [b.open for b in deduped],
+                            [b.high for b in deduped],
+                            [b.low for b in deduped],
+                            [b.close for b in deduped],
+                            [b.volume for b in deduped],
+                            [b.vwap for b in deduped],
+                            [b.exchange for b in deduped],
+                            [b.source_wire for b in deduped],
+                            [b.event_id for b in deduped],
                         )
-                        row = await conn.fetchrow(
-                            UPSERT_BAR_SQL,
-                            ts_dt,
-                            bar.symbol,
-                            bar.timeframe,
-                            bar.open,
-                            bar.high,
-                            bar.low,
-                            bar.close,
-                            bar.volume,
-                            bar.vwap,
-                            bar.exchange,
-                            bar.source_wire,
-                            bar.event_id,
-                        )
-                        self._telemetry.persist_watermark_ts_ms = max(
-                            self._telemetry.persist_watermark_ts_ms,
-                            bar.timestamp_ms,
-                        )
-                        self._telemetry.last_bar_ts_ms = max(
-                            self._telemetry.last_bar_ts_ms,
-                            bar.timestamp_ms,
-                        )
-                        if row and row["inserted"]:
-                            newly_inserted.append(bar)
+                        inserted_keys: set[tuple[str, int]] = set()
+                        for r in rows:
+                            if r["inserted"]:
+                                r_ts: datetime = r["ts"]
+                                if r_ts.tzinfo is None:
+                                    r_ts = r_ts.replace(tzinfo=UTC)
+                                inserted_keys.add((str(r["symbol"]), int(r_ts.timestamp() * 1000)))
+                        for bar in deduped:
+                            self._telemetry.persist_watermark_ts_ms = max(
+                                self._telemetry.persist_watermark_ts_ms,
+                                bar.timestamp_ms,
+                            )
+                            self._telemetry.last_bar_ts_ms = max(
+                                self._telemetry.last_bar_ts_ms,
+                                bar.timestamp_ms,
+                            )
+                            if (bar.symbol, bar.timestamp_ms) in inserted_keys:
+                                newly_inserted.append(bar)
+                    else:
+                        for bar in deduped:
+                            ts_dt = datetime.fromtimestamp(
+                                bar.timestamp_ms / 1000.0,
+                                tz=UTC,
+                            )
+                            row = await conn.fetchrow(
+                                UPSERT_BAR_SQL,
+                                ts_dt,
+                                bar.symbol,
+                                bar.timeframe,
+                                bar.open,
+                                bar.high,
+                                bar.low,
+                                bar.close,
+                                bar.volume,
+                                bar.vwap,
+                                bar.exchange,
+                                bar.source_wire,
+                                bar.event_id,
+                            )
+                            self._telemetry.persist_watermark_ts_ms = max(
+                                self._telemetry.persist_watermark_ts_ms,
+                                bar.timestamp_ms,
+                            )
+                            self._telemetry.last_bar_ts_ms = max(
+                                self._telemetry.last_bar_ts_ms,
+                                bar.timestamp_ms,
+                            )
+                            if row and row["inserted"]:
+                                newly_inserted.append(bar)
                 return newly_inserted
             except asyncio.CancelledError:
                 raise

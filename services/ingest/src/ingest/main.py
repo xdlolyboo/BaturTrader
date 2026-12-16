@@ -245,12 +245,15 @@ async def run_leader_session(
         api_key=rt.settings.coingecko_api_key,
     )
     rt.coingecko = coingecko
-    worker_tasks.append(
-        asyncio.create_task(
-            supervise("coingecko.poll", _bind_stop(coingecko.run, worker_stop), worker_stop),
-            name="coingecko.poll",
+    if coingecko.enabled():
+        worker_tasks.append(
+            asyncio.create_task(
+                supervise("coingecko.poll", _bind_stop(coingecko.run, worker_stop), worker_stop),
+                name="coingecko.poll",
+            )
         )
-    )
+    else:
+        logger.info("coingecko_poller_skipped_no_key")
 
     heartbeat = HeartbeatWriter(
         settings=rt.settings,

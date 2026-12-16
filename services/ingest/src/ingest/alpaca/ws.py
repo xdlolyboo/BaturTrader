@@ -98,7 +98,8 @@ class AlpacaCryptoWS:
 
             now_ms = int(time.time() * 1000)
             wm = self._telemetry.persist_watermark_ts_ms
-            start_ms = wm if wm > 0 else now_ms - 3_600_000
+            lookback_floor = now_ms - 5_400_000
+            start_ms = max(wm, lookback_floor) if wm > 0 else now_ms - 3_600_000
             try:
                 await self.backfill_range(self._symbols, start_ms, now_ms)
             except (httpx.HTTPError, OSError, TimeoutError, RuntimeError, ValueError) as exc:
