@@ -140,10 +140,15 @@ export function LiveTerminalShell({ initialData }: LiveTerminalShellProps) {
                               label: "Stopped",
                               cls: "bg-rose-100 text-rose-700",
                             }
-                          : {
-                              label: "Standby",
-                              cls: "bg-slate-100 text-slate-600",
-                            };
+                          : freshness === "offline"
+                            ? {
+                                label: "Offline",
+                                cls: "bg-rose-50 text-rose-700",
+                              }
+                            : {
+                                label: "Standby",
+                                cls: "bg-slate-100 text-slate-600",
+                              };
 
                   return (
                     <Link

@@ -159,11 +159,21 @@ export function VenueDeepDiveClient({ data }: VenueDeepDiveClientProps) {
                     ? "bg-[#DCFCE7] text-[#15803D]"
                     : freshness === "paused" || freshness === "stale"
                       ? "bg-amber-100 text-amber-800"
-                      : "bg-slate-100 text-slate-600",
+                      : freshness === "offline" || freshness === "killed"
+                        ? "bg-rose-50 text-rose-700"
+                        : "bg-slate-100 text-slate-600",
                 )}
               >
-                {freshness === "live" ? "Active" : freshness} ·{" "}
-                {hb ? formatRelativeAge(hb.updated_at) : "standby"}
+                {freshness === "live"
+                  ? "Active"
+                  : freshness === "offline"
+                    ? "Offline"
+                    : freshness === "paused"
+                      ? "Paused"
+                      : freshness === "killed"
+                        ? "Stopped"
+                        : "Standby"}
+                {hb ? ` · ${formatRelativeAge(hb.updated_at)}` : null}
               </span>
             </div>
           </div>
@@ -286,9 +296,11 @@ export function VenueDeepDiveClient({ data }: VenueDeepDiveClientProps) {
             latestTick={null}
             showMarkers={showMarkers}
             emptyLabel={
-              data.configured
-                ? `Waiting for ${meta.displayName} ${activeSymbol} prices`
-                : "Demo Mode · Waiting for feed"
+              !data.configured
+                ? "Demo Mode · Waiting for feed"
+                : freshness === "offline"
+                  ? `${meta.displayName} is currently offline · Live feed paused`
+                  : `Waiting for ${meta.displayName} ${activeSymbol} prices`
             }
           />
         </section>
@@ -372,7 +384,9 @@ export function VenueDeepDiveClient({ data }: VenueDeepDiveClientProps) {
                 </svg>
               ) : (
                 <div className="flex h-full items-center justify-center rounded-2xl bg-[#F7F8FC] text-xs text-[#7C8496]">
-                  Collecting balance snapshots for {meta.displayName}…
+                  {freshness === "offline"
+                    ? `${meta.displayName} is currently offline · Balance snapshots paused`
+                    : `Collecting balance snapshots for ${meta.displayName}…`}
                 </div>
               )}
             </div>

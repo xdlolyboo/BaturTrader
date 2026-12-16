@@ -262,7 +262,9 @@ function ExchangeChartCard({
                     ? "bg-[#DCFCE7] text-[#15803D]"
                     : freshness === "paused" || freshness === "stale"
                       ? "bg-amber-100 text-amber-800"
-                      : "bg-slate-100 text-slate-600",
+                      : freshness === "offline" || freshness === "killed"
+                        ? "bg-rose-50 text-rose-700"
+                        : "bg-slate-100 text-slate-600",
                 )}
               >
                 <span
@@ -272,11 +274,23 @@ function ExchangeChartCard({
                       ? "bg-emerald-500"
                       : freshness === "paused" || freshness === "stale"
                         ? "bg-amber-500"
-                        : "bg-slate-400",
+                        : freshness === "offline" || freshness === "killed"
+                          ? "bg-rose-500"
+                          : "bg-slate-400",
                   )}
                   aria-hidden="true"
                 />
-                <span>{freshness === "live" ? "Live" : freshness}</span>
+                <span>
+                  {freshness === "live"
+                    ? "Live"
+                    : freshness === "offline"
+                      ? "Offline"
+                      : freshness === "paused"
+                        ? "Paused"
+                        : freshness === "killed"
+                          ? "Stopped"
+                          : "Standby"}
+                </span>
               </span>
             </div>
           </div>
@@ -341,7 +355,9 @@ function ExchangeChartCard({
           {activeSymbol} ·{" "}
           {hoveredPoint
             ? `${formatAxisTime(hoveredPoint.candle.timeSec)} UTC`
-            : `${lookback} live`}
+            : freshness === "offline"
+              ? "Offline"
+              : `${lookback} live`}
         </span>
       </div>
 
@@ -496,12 +512,25 @@ function ExchangeChartCard({
           </svg>
         ) : (
           <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F7F8FC] px-4 text-center">
-            <span className="text-xs font-medium text-[#525866]">
-              Listening for live {activeSymbol} prices
-            </span>
-            <span className="mt-1 text-[11px] text-[#9CA3AF]">
-              Updates automatically every minute from {venue.displayName}
-            </span>
+            {freshness === "offline" ? (
+              <>
+                <span className="text-xs font-medium text-rose-700">
+                  {venue.displayName} is currently offline
+                </span>
+                <span className="mt-1 text-[11px] text-[#9CA3AF]">
+                  Live market feed and trading are paused for {venue.displayName}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-xs font-medium text-[#525866]">
+                  Listening for live {activeSymbol} prices
+                </span>
+                <span className="mt-1 text-[11px] text-[#9CA3AF]">
+                  Updates automatically every minute from {venue.displayName}
+                </span>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -511,7 +540,9 @@ function ExchangeChartCard({
         <span>
           {symbolExecs.length > 0
             ? `${symbolExecs.length} agent ${symbolExecs.length === 1 ? "trade" : "trades"} shown`
-            : `${series.length} live price updates`}
+            : freshness === "offline" && series.length === 0
+              ? "Offline · Feed paused"
+              : `${series.length} live price updates`}
         </span>
 
         <Link

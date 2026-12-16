@@ -62,25 +62,30 @@ export function VenueArenaGrid({
                     text: "Stopped",
                     cls: "bg-rose-100 text-rose-700",
                   }
-                : isZeroBalance
+                : freshness === "offline"
                   ? {
-                      text: "Awaiting funds",
-                      cls: "bg-slate-100 text-slate-600",
+                      text: "Offline",
+                      cls: "bg-rose-50 text-rose-700",
                     }
-                  : fillsCount > 0
+                  : isZeroBalance
                     ? {
-                        text: `${fillsCount} ${fillsCount === 1 ? "trade" : "trades"}`,
-                        cls: "bg-[#111318] text-white",
+                        text: "Awaiting funds",
+                        cls: "bg-slate-100 text-slate-600",
                       }
-                    : freshness === "live"
+                    : fillsCount > 0
                       ? {
-                          text: "Live",
-                          cls: "bg-[#DCFCE7] text-[#15803D]",
+                          text: `${fillsCount} ${fillsCount === 1 ? "trade" : "trades"}`,
+                          cls: "bg-[#111318] text-white",
                         }
-                      : {
-                          text: "Connecting",
-                          cls: "bg-slate-100 text-slate-600",
-                        };
+                      : freshness === "live"
+                        ? {
+                            text: "Live",
+                            cls: "bg-[#DCFCE7] text-[#15803D]",
+                          }
+                        : {
+                            text: "Standby",
+                            cls: "bg-slate-100 text-slate-600",
+                          };
 
           const formattedBalance = snap
             ? formatCurrency(snap.equity, venue.quoteCurrency, {
@@ -126,7 +131,9 @@ export function VenueArenaGrid({
                         ? "bg-emerald-500"
                         : freshness === "paused" || freshness === "stale"
                           ? "bg-amber-400"
-                          : "bg-slate-300",
+                          : freshness === "offline" || freshness === "killed"
+                            ? "bg-rose-400"
+                            : "bg-slate-300",
                     )}
                     aria-hidden="true"
                   />
