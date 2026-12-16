@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from collections import defaultdict
 from collections.abc import Callable
+from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 import asyncpg
@@ -44,6 +47,7 @@ from engine.loop.allocator import IntentAllocator
 from engine.loop.lanes import VenueLane
 from engine.loop.routing import (
     ORDERED_VENUES,
+    VENUE_TO_SOURCE,
     in_universe,
     parse_source,
     source_to_venue,
@@ -157,10 +161,102 @@ class EngineLoop:
             )
 
     async def restore_all_lanes_from_db(self, _fencing_token: int | None = None) -> None:
-        """Restore all four VenueLane PortfolioViews and poll kill keys on lease acquire."""
+        """Restore all four VenueLane PortfolioViews, warm up indicators, and poll kill keys."""
         for venue in ORDERED_VENUES:
             await self._lanes[venue].portfolio.restore_from_db(self._db_pool, venue.value)
+        await self.warmup_lanes_from_db()
         await self._ctrl.poll_kill_keys_once()
+
+    async def warmup_lanes_from_db(self, max_bars: int = 60) -> int:
+        """Warm up empty venue/symbol strategy states from recent Postgres `market_candles`.
+
+        Steps strategies silently (no signal writes or order emissions) so cold starts and
+        scheduled wake-up sessions can evaluate live bars immediately rather than waiting
+        20-30 minutes for indicator warmup.
+        """
+        total_loaded = 0
+        warmed_summary: dict[str, dict[str, int]] = {}
+        try:
+            async with self._db_pool.acquire() as conn:
+                for venue in ORDERED_VENUES:
+                    lane = self._lanes[venue]
+                    source = VENUE_TO_SOURCE[venue].value
+                    symbols = sorted(self._universe.get(venue, frozenset()))
+                    for symbol in symbols:
+                        if lane.buffer.count(venue, symbol) > 0:
+                            continue
+                        rows = await conn.fetch(
+                            """
+                            SELECT ts, symbol, timeframe, open, high, low, close, volume,
+                                   vwap, exchange, source, event_id
+                            FROM market_candles
+                            WHERE source = $1
+                              AND symbol = $2
+                              AND timeframe = $3
+                            ORDER BY ts DESC
+                            LIMIT $4
+                            """,
+                            source,
+                            symbol,
+                            self._settings.bar_timeframe,
+                            max_bars,
+                        )
+                        if not rows:
+                            continue
+                        for row in reversed(rows):
+                            ts_val = row["ts"]
+                            if isinstance(ts_val, datetime):
+                                if ts_val.tzinfo is None:
+                                    ts_val = ts_val.replace(tzinfo=UTC)
+                                ts_ms = int(ts_val.timestamp() * 1000)
+                            else:
+                                ts_ms = int(ts_val)
+                            close_dec = Decimal(str(row["close"]))
+                            bar = CanonicalBar(
+                                event_id=str(row["event_id"] or f"warmup:{source}:{symbol}:{ts_ms}"),
+                                symbol=str(row["symbol"]),
+                                timestamp=ts_ms,
+                                timeframe=str(row["timeframe"]),
+                                open=float(row["open"]),
+                                high=float(row["high"]),
+                                low=float(row["low"]),
+                                close=float(close_dec),
+                                close_dec=close_dec,
+                                volume=float(row["volume"]),
+                                source=source,
+                                vwap=(
+                                    float(row["vwap"])
+                                    if row["vwap"] is not None and float(row["vwap"]) > 0.0
+                                    else None
+                                ),
+                                exchange=str(row["exchange"]) if row["exchange"] else None,
+                            )
+                            accept_status = lane.buffer.accept(
+                                venue, bar, self._settings.bar_interval_ms
+                            )
+                            if accept_status == "DUPLICATE_OR_OOO":
+                                continue
+                            if accept_status == "GAP_RESET":
+                                for strategy in lane.strategies:
+                                    strategy.reset_symbol(bar.symbol)
+                            for strategy in lane.strategies:
+                                strategy.on_bar(bar)
+                            lane.last_bar_ms = bar.timestamp
+                            total_loaded += 1
+                        warmed_summary.setdefault(venue.value, {})[symbol] = lane.buffer.count(
+                            venue, symbol
+                        )
+        except (asyncpg.PostgresError, OSError, TimeoutError, ValueError, TypeError) as exc:
+            log.warning("engine_db_warmup_failed", error=str(exc))
+            return total_loaded
+
+        if total_loaded > 0:
+            log.info(
+                "engine_lanes_warmed_up",
+                total_bars=total_loaded,
+                contiguous_counts=warmed_summary,
+            )
+        return total_loaded
 
     def _may_publish(self, lane: VenueLane, signal: SignalEvent) -> bool:
         if signal.venue != lane.venue.value:
@@ -216,11 +312,21 @@ class EngineLoop:
         snapshot = self._sentiment.get_by_base(symbol_base(bar.symbol))
         candidates: list[SignalEvent] = []
 
+        max_live_age_ms = self._settings.engine_max_live_bar_age_ms
+        is_historical_warmup = False
+        if max_live_age_ms > 0:
+            bar_close_ms = bar.timestamp + self._settings.bar_interval_ms
+            now_ms = int(time.time() * 1000)
+            if (now_ms - bar_close_ms) > max_live_age_ms:
+                is_historical_warmup = True
+
         for strategy in lane.strategies:
             if snapshot is not None:
                 strategy.on_sentiment(snapshot.score)
             sig = strategy.on_bar(bar)
 
+            if is_historical_warmup:
+                continue
             if not self._ctrl.allows_new_orders_for(venue):
                 continue
             if lane.buffer.count(venue, bar.symbol) < strategy.warmup_bars:
@@ -246,6 +352,10 @@ class EngineLoop:
             )
             fused.bar_event_id = bar.event_id
             candidates.append(fused)
+
+        if is_historical_warmup:
+            self.metrics["bars_warmup_only"] += 1
+            return True
 
         if not candidates or not self._ctrl.allows_new_orders_for(venue):
             return True

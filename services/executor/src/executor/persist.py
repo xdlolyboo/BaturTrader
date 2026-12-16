@@ -97,7 +97,11 @@ class PriceRepository:
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=UTC)
         if max_age_ms is not None:
-            age_ms = (datetime.now(UTC) - ts).total_seconds() * 1000.0
+            # 1Min candles store the bar OPEN timestamp (`ts`) and are only emitted after
+            # the 60s bar closes (`ts + 1 minute`). Measure staleness from bar close so a
+            # freshly closed 1Min candle is not falsely rejected as >= 60,000ms stale.
+            bar_close_ts = ts + timedelta(minutes=1)
+            age_ms = max(0.0, (datetime.now(UTC) - bar_close_ts).total_seconds() * 1000.0)
             if age_ms > max_age_ms:
                 raise RiskRejectedError(
                     "RISK_FAT_FINGER",

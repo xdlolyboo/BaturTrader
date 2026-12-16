@@ -94,3 +94,78 @@ async def test_duplicate_event_id_bar_replay_no_double_step(engine_settings, fak
     assert await loop.handle_bar(replayed_bar) is True
     assert ema_strat._states["BTC/USDT"].bars_seen == 1
     assert ema_strat._states["BTC/USDT"].fast_ema == first_fast_ema
+
+
+@pytest.mark.asyncio
+async def test_engine_warmup_lanes_from_db_and_historical_bar_guard(
+    engine_settings, fake_redis, fake_db_pool
+) -> None:
+    """Engine warms indicators from Postgres on startup and skips live orders on historical backfill bars."""
+    from datetime import UTC, datetime, timedelta
+
+    from common.leader import LeaderElector
+    from engine.loop.engine import EngineLoop
+
+    now = datetime.now(UTC).replace(second=0, microsecond=0)
+    # 25 contiguous 1Min bars returned DESC (as SQL ORDER BY ts DESC returns)
+    def _mock_candles(source: str, symbol: str, _tf: str, _limit: int) -> list[dict[str, object]]:
+        if source != "OKX" or symbol != "BTC/USDT":
+            return []
+        rows: list[dict[str, object]] = []
+        for i in range(25):
+            bar_ts = now - timedelta(minutes=25 - i)
+            px = Decimal(60000) + Decimal(i * 10)
+            rows.append(
+                {
+                    "ts": bar_ts,
+                    "symbol": symbol,
+                    "timeframe": "1Min",
+                    "open": px,
+                    "high": px + Decimal(5),
+                    "low": px - Decimal(5),
+                    "close": px,
+                    "volume": Decimal("1.5"),
+                    "vwap": px,
+                    "exchange": "okx",
+                    "source": source,
+                    "event_id": f"00000000-0000-0000-0000-0000000000{i:02d}",
+                }
+            )
+        rows.reverse()
+        return rows
+
+    fake_db_pool.fetch_responses["FROM market_candles"] = _mock_candles
+    guarded_settings = engine_settings.model_copy(
+        update={"engine_max_live_bar_age_ms": 180_000}
+    )
+    leader = LeaderElector(fake_redis, key="lease:engine", ttl_ms=15_000, instance_id="warmup-1")
+    await leader.acquire()
+    loop = EngineLoop(
+        settings=guarded_settings,
+        redis_client=fake_redis,
+        db_pool=fake_db_pool,  # type: ignore[arg-type]
+        leader=leader,
+    )
+
+    loaded = await loop.warmup_lanes_from_db(max_bars=60)
+    assert loaded == 25
+    assert loop.lanes[VenueId.OKX_DEMO].buffer.count(VenueId.OKX_DEMO, "BTC/USDT") == 25
+
+    # Backfilled bar from 1 hour ago warms buffer/strategy without emitting signals/orders
+    old_ts_ms = int((now - timedelta(minutes=60)).timestamp() * 1000)
+    old_bar = MarketDataEvent(
+        event_id="3b9d72b0-5d0a-5e1c-8c1a-222222222222",
+        symbol="ETH/USDT",
+        timestamp_ms=old_ts_ms,
+        timeframe="1Min",
+        open=Decimal("3000.00"),
+        high=Decimal("3010.00"),
+        low=Decimal("2990.00"),
+        close=Decimal("3005.00"),
+        volume=Decimal("10.0"),
+        vwap=Decimal("3002.00"),
+        source=Source.SOURCE_OKX,
+    )
+    assert await loop.handle_bar(old_bar) is True
+    assert loop.metrics["bars_warmup_only"] == 1
+    assert loop.lanes[VenueId.OKX_DEMO].buffer.count(VenueId.OKX_DEMO, "ETH/USDT") == 1

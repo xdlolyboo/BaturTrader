@@ -78,6 +78,7 @@ class BybitTestnetAdapter:
         self._order_store = order_store
         self._codec = PassthroughClientIDCodec()
         self._rules_cache: dict[str, AssetRules] = {}
+        self.ws_connected: bool = False
         self._client = httpx.AsyncClient(
             base_url=settings.bybit_rest_url.rstrip("/"),
             transport=PaperGateTransport(
@@ -435,9 +436,13 @@ class BybitTestnetAdapter:
             await ws.send(
                 json.dumps({"op": "subscribe", "args": ["order.spot", "execution.spot"]})
             )
-            async for raw in ws:
-                for report in self.parse_ws_frame(raw):
-                    yield report
+            self.ws_connected = True
+            try:
+                async for raw in ws:
+                    for report in self.parse_ws_frame(raw):
+                        yield report
+            finally:
+                self.ws_connected = False
 
     async def probe_signed_rest(self) -> ProbeResult:
         t0 = time.monotonic()

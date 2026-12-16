@@ -68,6 +68,7 @@ class AlpacaPaperAdapter:
         self._order_store = order_store
         self._codec = PassthroughClientIDCodec()
         self._rules_cache: dict[str, AssetRules] = {}
+        self.ws_connected: bool = False
         self._client = httpx.AsyncClient(
             base_url=settings.alpaca_trade_api_url.rstrip("/"),
             transport=PaperGateTransport(
@@ -373,10 +374,14 @@ class AlpacaPaperAdapter:
             await ws.send(
                 json.dumps({"action": "listen", "data": {"streams": ["trade_updates"]}})
             )
-            async for raw in ws:
-                report = self.parse_ws_frame(raw)
-                if report is not None:
-                    yield report
+            self.ws_connected = True
+            try:
+                async for raw in ws:
+                    report = self.parse_ws_frame(raw)
+                    if report is not None:
+                        yield report
+            finally:
+                self.ws_connected = False
 
     async def probe_signed_rest(self) -> ProbeResult:
         t0 = time.monotonic()

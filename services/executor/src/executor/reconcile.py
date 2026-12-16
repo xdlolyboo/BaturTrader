@@ -160,6 +160,8 @@ class Reconciler:
     async def reconcile_once(self) -> AccountSummary:
         account = await self.adapter.get_account()
         await self.adapter.get_positions()
+        if not self.oms.risk_engine.broker_ready:
+            self.oms.risk_engine.broker_ready = True
 
         if self.expected_equity is not None and account.equity > Decimal(0):
             drift_ratio = abs(self.expected_equity - account.equity) / account.equity
@@ -203,7 +205,9 @@ class Reconciler:
                 service_name=self.service_name,
                 venue=self.oms.venue,
                 status=hb_status,
-                ws_connected=self.oms.ws_connected,
+                ws_connected=(
+                    self.oms.ws_connected or bool(getattr(self.adapter, "ws_connected", False))
+                ),
             )
 
         now_mono = time.monotonic()

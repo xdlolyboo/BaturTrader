@@ -58,7 +58,7 @@ class ExecutorSettings(BaseSettings):
         Decimal(500), validation_alias="EXECUTOR_DAILY_MAX_LOSS_USD"
     )
     executor_fat_finger_bps: int = Field(150, validation_alias="EXECUTOR_FAT_FINGER_BPS")
-    executor_price_max_age_ms: int = Field(15000, validation_alias="EXECUTOR_PRICE_MAX_AGE_MS")
+    executor_price_max_age_ms: int = Field(90000, validation_alias="EXECUTOR_PRICE_MAX_AGE_MS")
     executor_reconcile_interval_s: float = Field(
         15.0, validation_alias="EXECUTOR_RECONCILE_INTERVAL_S"
     )

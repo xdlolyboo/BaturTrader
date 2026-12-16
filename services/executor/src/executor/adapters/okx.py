@@ -74,6 +74,7 @@ class OkxDemoAdapter:
         self._order_store = order_store
         self._codec = OkxClientIDCodec()
         self._rules_cache: dict[str, AssetRules] = {}
+        self.ws_connected: bool = False
         self._client = httpx.AsyncClient(
             base_url=settings.okx_rest_url.rstrip("/"),
             transport=PaperGateTransport(
@@ -457,9 +458,13 @@ class OkxDemoAdapter:
                     }
                 )
             )
-            async for raw in ws:
-                for report in self.parse_ws_frame(raw):
-                    yield report
+            self.ws_connected = True
+            try:
+                async for raw in ws:
+                    for report in self.parse_ws_frame(raw):
+                        yield report
+            finally:
+                self.ws_connected = False
 
     async def probe_signed_rest(self) -> ProbeResult:
         t0 = time.monotonic()

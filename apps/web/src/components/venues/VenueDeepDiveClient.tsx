@@ -120,7 +120,9 @@ export function VenueDeepDiveClient({ data }: VenueDeepDiveClientProps) {
     <div className="min-h-screen flex flex-col">
       <TelemetryHeader
         heartbeats={data.heartbeats}
-        realtimeStatus={data.configured ? "live" : "standby"}
+        realtimeStatus={
+          data.configured && freshness === "live" ? "live" : "standby"
+        }
         activeRoute="venue"
       />
 

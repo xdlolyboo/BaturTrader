@@ -1,0 +1,72 @@
+name: Scheduled Trading Windows (Hobby Quota Mode)
+
+# Wakes baturtrade-api on FastAPI Cloud Hobby during daytime trading windows.
+# FastAPI Cloud Hobby includes 180 Nano replica-hours/month (shared across team apps)
+# and keeps a container awake for ~60 minutes after an HTTP request.
+#
+# 4 wakes/day (06:00, 10:00, 14:00, 18:00 UTC = 09:00, 13:00, 17:00, 21:00 TRT)
+# ~= 4 replica-hours/day ~= 120 replica-hours/month, leaving ~60h/month headroom.
+#
+# When upgrading to FastAPI Cloud Pro (min_replicas=1 always-on), set repository
+# variable BATUR_WAKE_ENABLED=false (or disable this workflow) — zero code changes.
+
+on:
+  schedule:
+    - cron: "0 6,10,14,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baturtrade-scheduled-wake
+  cancel-in-progress: false
+
+jobs:
+  wake-trading-session:
+    name: Wake BaturTrade Trading Session
+    if: github.event_name == 'workflow_dispatch' || vars.BATUR_WAKE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check wake configuration
+        id: check
+        env:
+          OPS_CONTROL_TOKEN: ${{ secrets.OPS_CONTROL_TOKEN }}
+          BACKEND_BASE_URL: ${{ vars.BACKEND_BASE_URL || 'https://baturtrade-api.fastapicloud.dev' }}
+        run: |
+          if [ -z "$OPS_CONTROL_TOKEN" ]; then
+            echo "::warning::OPS_CONTROL_TOKEN secret is not configured — skipping wake trigger."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "base_url=${BACKEND_BASE_URL%/}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wake baturtrade-api and verify active session
+        if: steps.check.outputs.configured == 'true'
+        env:
+          OPS_CONTROL_TOKEN: ${{ secrets.OPS_CONTROL_TOKEN }}
+          WAKE_URL: ${{ steps.check.outputs.base_url }}/ops/wake
+        run: |
+          set -euo pipefail
+          HTTP_CODE=$(curl --silent --show-error \
+            --output /tmp/wake_resp.json \
+            --write-out "%{http_code}" \
+            --request POST \
+            --header "Authorization: Bearer ${OPS_CONTROL_TOKEN}" \
+            --connect-timeout 10 \
+            --max-time 35 \
+            --retry 3 \
+            --retry-delay 8 \
+            --retry-all-errors \
+            "$WAKE_URL")
+
+          echo "HTTP $HTTP_CODE"
+          cat /tmp/wake_resp.json
+          echo ""
+
+          if [ "$HTTP_CODE" -ne 200 ]; then
+            echo "::error::baturtrade-api /ops/wake returned HTTP $HTTP_CODE (check DATABASE_URL and FastAPI Cloud logs)"
+            exit 1
+          fi

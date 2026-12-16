@@ -135,12 +135,12 @@ async def test_price_source_isolation_blocks_cross_venue_fallback(
         )
     assert exc_info.value.code == "RISK_FAT_FINGER"
 
-    # Stale candle (> 15000ms) also fails closed
+    # Stale candle (> executor_price_max_age_ms) also fails closed
     pr.set_price(
         "BTC/USDT",
         "BINANCE",
         Decimal(60000),
-        ts=datetime.now(UTC) - timedelta(seconds=30),
+        ts=datetime.now(UTC) - timedelta(seconds=120),
     )
     with pytest.raises(RiskRejectedError) as exc_info2:
         await oms_bin.handle_intent(
@@ -361,3 +361,29 @@ async def test_supervise_task_fail_closes_venue_after_five_failures(
     assert await fake_redis.get("risk:kill_switch:okx_demo") == "1"
     assert await fake_redis.get("risk:kill_switch") is None
     assert adapter.cancel_all_calls == 1
+
+
+async def test_price_repository_measures_1min_staleness_from_bar_close() -> None:
+    """1Min candles store OPEN ts (`now - 65s` closed 5s ago) and must not falsely fail PRICE_STALE."""
+    from executor.persist import PriceRepository
+
+    class _StubPool:
+        def __init__(self, row: dict[str, object]) -> None:
+            self._row = row
+
+        async def fetchrow(self, _query: str, *_args: object) -> dict[str, object]:
+            return self._row
+
+    # Freshly closed 1Min candle (opened 65s ago -> closed 5s ago) passes even 15s threshold
+    fresh_open_ts = datetime.now(UTC) - timedelta(seconds=65)
+    repo_fresh = PriceRepository(_StubPool({"close": Decimal(62000), "ts": fresh_open_ts}))  # type: ignore[arg-type]
+    px, _ = await repo_fresh.get_last_price("BTC/USDT", "OKX", max_age_ms=15000)
+    assert px == Decimal(62000)
+
+    # Genuinely stale 1Min candle (opened 200s ago -> closed 140s ago) fails closed against 90s cap
+    stale_open_ts = datetime.now(UTC) - timedelta(seconds=200)
+    repo_stale = PriceRepository(_StubPool({"close": Decimal(62000), "ts": stale_open_ts}))  # type: ignore[arg-type]
+    with pytest.raises(RiskRejectedError) as exc_info:
+        await repo_stale.get_last_price("BTC/USDT", "OKX", max_age_ms=90000)
+    assert exc_info.value.code == "RISK_FAT_FINGER"
+    assert "PRICE_STALE" in exc_info.value.detail

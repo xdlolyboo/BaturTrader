@@ -21,6 +21,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any, cast
 
+import httpx
 import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -132,7 +133,17 @@ class LeaderLease:
                     result = cb()
                 if inspect.isawaitable(result):
                     await result
-            except (RedisError, OSError, TimeoutError, RuntimeError, ValueError, TypeError) as exc:
+            except asyncio.CancelledError:
+                raise
+            except (
+                RedisError,
+                httpx.HTTPError,
+                OSError,
+                TimeoutError,
+                RuntimeError,
+                ValueError,
+                TypeError,
+            ) as exc:
                 logger.error("leader_callback_error", lease_key=self.lease_key, error=str(exc))
 
     async def acquire(self) -> bool:

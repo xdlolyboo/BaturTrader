@@ -64,6 +64,8 @@ SOURCE_TO_VENUE: dict[BarSource, VenueId] = {
     BarSource.OKX: VenueId.OKX_DEMO,
 }
 
+VENUE_TO_SOURCE: dict[VenueId, BarSource] = {v: k for k, v in SOURCE_TO_VENUE.items()}
+
 VENUE_UNIVERSE: dict[VenueId, frozenset[str]] = {
     VenueId.ALPACA_PAPER: frozenset({"BTC/USD", "ETH/USD"}),
     VenueId.BINANCE_TESTNET: frozenset({"BTC/USDT", "ETH/USDT"}),

@@ -156,6 +156,7 @@ services:
       POSTGRES_DSN: postgresql://batur:batur@postgres:5432/baturtrade
       REDIS_URL: redis://redis:6379/0
       ENGINE_HEALTH_ADDR: ":8086"
+      ENGINE_MAX_LIVE_BAR_AGE_MS: "180000"
       # Engine holds zero exchange API keys (§5.2)
       ALPACA_API_KEY: ""
       ALPACA_API_SECRET: ""

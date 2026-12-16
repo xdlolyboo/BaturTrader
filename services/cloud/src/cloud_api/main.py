@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import secrets
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -16,7 +18,7 @@ import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from fastapi import FastAPI, Response, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from pydantic import SecretStr
 from redis.exceptions import RedisError
 
@@ -76,6 +78,41 @@ def _is_cloud_database_configured() -> bool:
     return "@postgres:" not in dsn and "@localhost:" not in dsn
 
 
+def _resolve_enabled_venues() -> frozenset[Venue]:
+    """Return venues enabled in CloudRuntime (`CLOUD_ENABLED_VENUES` CSV, default: all 4)."""
+    raw = os.environ.get("CLOUD_ENABLED_VENUES", "").strip()
+    if not raw:
+        return frozenset(v for v, _, _ in _VENUE_SPECS)
+    selected: set[Venue] = set()
+    for token in raw.split(","):
+        cleaned = token.strip().lower()
+        if not cleaned:
+            continue
+        try:
+            selected.add(Venue(cleaned))
+        except ValueError:
+            log.warning("cloud_enabled_venues_unknown_token", token=cleaned)
+    return frozenset(selected) if selected else frozenset(v for v, _, _ in _VENUE_SPECS)
+
+
+def _strategy_mode_label(strategy_module: str) -> str:
+    if not strategy_module or strategy_module == DEFAULT_STRATEGY_MODULE:
+        return "symbolic_stub"
+    return "custom"
+
+
+def _verify_ops_bearer(request: Request) -> None:
+    expected = os.environ.get("OPS_CONTROL_TOKEN", "").strip()
+    auth = request.headers.get("authorization", "")
+    parts = auth.split(" ", 1)
+    provided = parts[1].strip() if len(parts) == 2 and parts[0].lower() == "bearer" else ""
+    if not expected or not provided or not secrets.compare_digest(provided, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="unauthorized",
+        )
+
+
 def _resolve_engine_strategy_module() -> str:
     requested = os.environ.get("ENGINE_STRATEGY_MODULE", "").strip() or DEFAULT_STRATEGY_MODULE
     try:
@@ -107,6 +144,9 @@ class CloudRuntime:
         self.engine_stop: asyncio.Event | None = None
         self.engine_tasks: list[asyncio.Task[None]] = []
         self.engine_leader: LeaderElector | None = None
+        self.engine_loop: EngineLoop | None = None
+        self.strategy_module: str = ""
+        self.enabled_venues: frozenset[Venue] = _resolve_enabled_venues()
         self.executor_runtimes: dict[Venue, ExecutorRuntime] = {}
 
         self.telegram_state: TelegramAppState | None = None
@@ -184,7 +224,9 @@ class CloudRuntime:
         self.standby_reason = ""
         log.info(
             "cloud_runtime_started",
+            enabled_venues=sorted(v.value for v in self.enabled_venues),
             executors=sorted(v.value for v in self.executor_runtimes),
+            strategy_mode=_strategy_mode_label(self.strategy_module),
             telegram_active=self.telegram_state is not None,
         )
 
@@ -199,13 +241,23 @@ class CloudRuntime:
         assert self.db_backfill_pool is not None
         assert self.redis is not None
 
-        settings = IngestSettings(
-            service_name="ingest",
-            trading_mode="paper",
-            database_url=database_url,
-            redis_url=redis_url,
-            ops_control_token=ops_token,
-        )
+        ingest_kwargs: dict[str, Any] = {
+            "service_name": "ingest",
+            "trading_mode": "paper",
+            "database_url": database_url,
+            "redis_url": redis_url,
+            "ops_control_token": ops_token,
+        }
+        if Venue.ALPACA_PAPER not in self.enabled_venues:
+            ingest_kwargs["symbols_alpaca_paper"] = []
+        if Venue.BINANCE_TESTNET not in self.enabled_venues:
+            ingest_kwargs["symbols_binance_testnet"] = []
+        if Venue.BYBIT_TESTNET not in self.enabled_venues:
+            ingest_kwargs["symbols_bybit_testnet"] = []
+        if Venue.OKX_DEMO not in self.enabled_venues:
+            ingest_kwargs["symbols_okx_demo"] = []
+
+        settings = IngestSettings(**ingest_kwargs)
         settings.validate_boot()
         rt = IngestRuntime(settings)
         rt.pool_live = self.db_pool
@@ -233,6 +285,12 @@ class CloudRuntime:
         assert self.redis is not None
 
         strategy_module = _resolve_engine_strategy_module()
+        self.strategy_module = strategy_module
+        max_live_age_raw = os.environ.get("ENGINE_MAX_LIVE_BAR_AGE_MS", "180000").strip()
+        try:
+            max_live_age_ms = max(0, int(max_live_age_raw))
+        except ValueError:
+            max_live_age_ms = 180_000
         settings = EngineSettings(
             environment="cloud",
             service_name="engine",
@@ -241,6 +299,7 @@ class CloudRuntime:
             redis_url=redis_url,
             ops_control_token=SecretStr(ops_token),
             engine_strategy_module=strategy_module,
+            engine_max_live_bar_age_ms=max_live_age_ms,
         )
         leader = LeaderElector(
             redis=self.redis,
@@ -287,6 +346,7 @@ class CloudRuntime:
         engine_sub_app.state.engine_loop = engine_loop
 
         self.engine_leader = leader
+        self.engine_loop = engine_loop
         self.engine_stop = stop_event
         self.engine_tasks = tasks
 
@@ -301,6 +361,9 @@ class CloudRuntime:
         assert self.redis is not None
 
         for venue, short, required_keys in _VENUE_SPECS:
+            if venue not in self.enabled_venues:
+                log.info("cloud_executor_skipped_disabled_venue", venue=venue.value)
+                continue
             if not all(_has_env(k) for k in required_keys):
                 log.warning(
                     "cloud_executor_skipped_missing_keys",
@@ -555,12 +618,82 @@ def create_app() -> FastAPI:
             "ready": ready,
             "db_ok": db_ok,
             "redis_ok": redis_ok,
+            "strategy_mode": _strategy_mode_label(rt.strategy_module),
+            "enabled_venues": sorted(v.value for v in rt.enabled_venues),
             "ingest_leader": bool(rt.ingest_rt and rt.ingest_rt.lease and rt.ingest_rt.lease.is_leader),
             "engine_leader": bool(rt.engine_leader and rt.engine_leader.is_leader),
             "executors": {
                 venue.value: bool(exec_rt.lease.is_leader)
                 for venue, exec_rt in rt.executor_runtimes.items()
             },
+            "telegram_leader": bool(rt.telegram_state and rt.telegram_state.lease.is_held),
+        }
+
+    @application.api_route("/ops/wake", methods=["GET", "POST"])
+    async def ops_wake(request: Request, response: Response) -> dict[str, Any]:
+        """Authenticated wake-up & readiness probe for quota-friendly scheduled sessions."""
+        _verify_ops_bearer(request)
+        rt: CloudRuntime | None = getattr(application.state, "cloud", None)
+        if rt is None or rt.mode != "active" or rt.db_pool is None or rt.redis is None:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            return {
+                "status": rt.mode if rt else "starting",
+                "ready": False,
+                "reason": rt.standby_reason if rt else "initializing",
+            }
+
+        # Give fresh cold-start leases a few seconds to acquire before returning status
+        deadline = time.monotonic() + 6.0
+        while time.monotonic() < deadline:
+            ingest_ok = bool(rt.ingest_rt and rt.ingest_rt.lease and rt.ingest_rt.lease.is_leader)
+            engine_ok = bool(rt.engine_leader and rt.engine_leader.is_leader)
+            execs_ok = all(exec_rt.lease.is_leader for exec_rt in rt.executor_runtimes.values())
+            if ingest_ok and engine_ok and execs_ok:
+                break
+            await asyncio.sleep(0.3)
+
+        db_ok = False
+        redis_ok = False
+        with contextlib.suppress(Exception):
+            await rt.db_pool.fetchval("SELECT 1")
+            db_ok = True
+        with contextlib.suppress(Exception):
+            redis_ok = bool(await rt.redis.ping())
+
+        warmup_bars: dict[str, dict[str, int]] = {}
+        if rt.engine_loop is not None:
+            for lane_venue, lane in rt.engine_loop.lanes.items():
+                syms = sorted(rt.engine_loop.universe.get(lane_venue, frozenset()))
+                warmup_bars[lane_venue.value] = {
+                    sym: lane.buffer.count(lane_venue, sym) for sym in syms
+                }
+
+        ready = db_ok and redis_ok
+        if not ready:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+
+        return {
+            "status": "awake" if ready else "degraded",
+            "ready": ready,
+            "db_ok": db_ok,
+            "redis_ok": redis_ok,
+            "strategy_mode": _strategy_mode_label(rt.strategy_module),
+            "enabled_venues": sorted(v.value for v in rt.enabled_venues),
+            "ingest_leader": bool(rt.ingest_rt and rt.ingest_rt.lease and rt.ingest_rt.lease.is_leader),
+            "engine_leader": bool(rt.engine_leader and rt.engine_leader.is_leader),
+            "executors": {
+                venue.value: {
+                    "leader": bool(exec_rt.lease.is_leader),
+                    "broker_ready": bool(exec_rt.risk_engine.broker_ready),
+                    "ws_connected": bool(
+                        exec_rt.oms.ws_connected
+                        or getattr(exec_rt.adapter, "ws_connected", False)
+                    ),
+                    "open_orders": exec_rt.oms.open_orders_count(),
+                }
+                for venue, exec_rt in rt.executor_runtimes.items()
+            },
+            "warmup_bars": warmup_bars,
             "telegram_leader": bool(rt.telegram_state and rt.telegram_state.lease.is_held),
         }
 

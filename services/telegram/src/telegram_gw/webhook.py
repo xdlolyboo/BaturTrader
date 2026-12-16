@@ -24,7 +24,12 @@ def create_webhook_router() -> APIRouter:
         request: Request,
         x_telegram_bot_api_secret_token: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        ctx = request.app.state.ctx
+        ctx = getattr(request.app.state, "ctx", None)
+        if ctx is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="telegram runtime not active",
+            )
         expected_secret = ctx.settings.telegram_webhook_secret.get_secret_value()
 
         # Step 1: Constant-time secret token verification BEFORE JSON parsing or Redis

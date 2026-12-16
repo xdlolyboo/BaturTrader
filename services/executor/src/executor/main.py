@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx
 import structlog
 from fastapi import FastAPI, Request, Response, status
 
@@ -27,6 +28,7 @@ from executor.bus_workers import (
     OrderRequestConsumer,
 )
 from executor.config import ExecutorSettings
+from executor.domain import ExecutorError
 from executor.oms import OMSEngine
 from executor.persist import (
     HeartbeatWriter,
@@ -176,11 +178,37 @@ class ExecutorRuntime:
                 return
             await self.kill_switch.get_states()
             await self.oms.load_open_orders()
-            await self.adapter.connect()
-            await self.poller.catch_up_once()
-            if self.settings.executor_cancel_on_start:
-                await self.adapter.cancel_all_open_orders()
-            await self.reconciler.reconcile_once()
+            try:
+                await self.adapter.connect()
+                await self.poller.catch_up_once()
+                if self.settings.executor_cancel_on_start:
+                    await self.adapter.cancel_all_open_orders()
+                await self.reconciler.reconcile_once()
+                self.risk_engine.broker_ready = True
+            except asyncio.CancelledError:
+                raise
+            except (
+                httpx.HTTPError,
+                ExecutorError,
+                OSError,
+                TimeoutError,
+                RuntimeError,
+                ValueError,
+            ) as exc:
+                self.risk_engine.broker_ready = False
+                log.warning(
+                    "executor_initial_connect_degraded",
+                    venue=self.venue.value,
+                    error=str(exc),
+                )
+                if self.heartbeat_writer is not None:
+                    with contextlib.suppress(Exception):
+                        await self.heartbeat_writer.upsert_heartbeat(
+                            service_name=self.settings.service_name,
+                            venue=self.venue,
+                            status="degraded",
+                            ws_connected=False,
+                        )
 
             self._leader_tasks = [
                 asyncio.create_task(

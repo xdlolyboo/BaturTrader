@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createPublicServerClient } from "@/lib/supabase/server";
-import { buildVenueCandleFilter, getVenueSymbols } from "@/lib/venues";
+import { buildVenueCandleFilter, getVenueSymbols, VENUES } from "@/lib/venues";
 import type {
   CandleSource,
   HeartbeatStatus,
@@ -201,6 +201,32 @@ export async function loadInitialShowcaseState(): Promise<InitialShowcaseState> 
       .map((r) => mapSnapshotRow(r as Record<string, unknown>))
       .filter((s): s is ShowcaseSnapshot => s !== null);
 
+    // If any venue has no snapshot in the last 24h (e.g. between scheduled sessions),
+    // fetch its most recent balance snapshot so account cards do not render blank.
+    const venuesWithRecentSnap = new Set(snapshots.map((s) => s.venue));
+    const missingVenues = VENUES.map((v) => v.id).filter(
+      (id) => !venuesWithRecentSnap.has(id),
+    );
+    if (missingVenues.length > 0) {
+      const fallbackSnaps = await Promise.all(
+        missingVenues.map((venueId) =>
+          supabase
+            .from("portfolio_snapshots")
+            .select(SNAPSHOT_COLUMNS)
+            .eq("venue", venueId)
+            .order("ts", { ascending: false })
+            .limit(1),
+        ),
+      );
+      for (const res of fallbackSnaps) {
+        const mapped = (res.data ?? [])
+          .map((r) => mapSnapshotRow(r as Record<string, unknown>))
+          .filter((s): s is ShowcaseSnapshot => s !== null);
+        snapshots.push(...mapped);
+      }
+      snapshots.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+    }
+
     const heartbeats = (heartbeatsRes.data ?? [])
       .map((r) => mapHeartbeatRow(r as Record<string, unknown>))
       .filter((h): h is ShowcaseHeartbeat => h !== null);
@@ -307,6 +333,19 @@ export async function loadVenueDeepDiveState(
     const snapshots = (snapshotsRes.data ?? [])
       .map((r) => mapSnapshotRow(r as Record<string, unknown>))
       .filter((s): s is ShowcaseSnapshot => s !== null);
+
+    if (snapshots.length === 0) {
+      const latestSnapRes = await supabase
+        .from("portfolio_snapshots")
+        .select(SNAPSHOT_COLUMNS)
+        .eq("venue", venue)
+        .order("ts", { ascending: false })
+        .limit(1);
+      const fallback = (latestSnapRes.data ?? [])
+        .map((r) => mapSnapshotRow(r as Record<string, unknown>))
+        .filter((s): s is ShowcaseSnapshot => s !== null);
+      snapshots.push(...fallback);
+    }
 
     const heartbeats = (heartbeatsRes.data ?? [])
       .map((r) => mapHeartbeatRow(r as Record<string, unknown>))

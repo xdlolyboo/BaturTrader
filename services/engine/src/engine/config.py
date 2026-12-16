@@ -97,6 +97,11 @@ class EngineSettings(BaseSettings):
 
     bar_timeframe: str = Field(default="1Min", validation_alias="BAR_TIMEFRAME")
     bar_interval_ms: int = Field(default=60_000, gt=0, validation_alias="BAR_INTERVAL_MS")
+    engine_max_live_bar_age_ms: int = Field(
+        default=0,
+        ge=0,
+        validation_alias="ENGINE_MAX_LIVE_BAR_AGE_MS",
+    )
     sentiment_ttl_sec: int = Field(default=900, gt=0, validation_alias="SENTIMENT_TTL_SEC")
 
     engine_base_notional: Decimal = Field(

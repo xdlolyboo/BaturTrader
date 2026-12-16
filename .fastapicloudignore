@@ -8,3 +8,7 @@ docs/
 .hypothesis/
 AGENT_*.md
 Makefile
+
+# Re-include private trading strategies ignored by .gitignore when deploying locally to FastAPI Cloud
+!services/engine/src/engine/strategies/private/
+!services/engine/src/engine/strategies/private/**
