@@ -189,6 +189,54 @@ export async function loadInitialShowcaseState(): Promise<InitialShowcaseState> 
       .filter((c): c is ShowcaseCandle => c !== null)
       .reverse();
 
+    // If any venue's primary showcase pair has fewer than 18 bars in the last 24h
+    // (e.g. between scheduled Hobby sessions), fetch its latest 90 real 1Min bars
+    // so every exchange card and the 3D hero chart always render real market data.
+    const primaryPairs: readonly { source: CandleSource; symbol: string }[] = [
+      { source: "ALPACA", symbol: "BTC/USD" },
+      { source: "BINANCE", symbol: "BTC/USDT" },
+      { source: "BYBIT", symbol: "BTC/USDT" },
+      { source: "OKX", symbol: "ETH/USDT" },
+    ];
+
+    const missingCandlePairs = primaryPairs.filter(
+      ({ source, symbol }) =>
+        candles.filter((c) => c.source === source && c.symbol === symbol)
+          .length < 18,
+    );
+
+    if (missingCandlePairs.length > 0) {
+      const fallbackCandleResults = await Promise.all(
+        missingCandlePairs.map(({ source, symbol }) =>
+          supabase
+            .from("market_candles")
+            .select(CANDLE_COLUMNS)
+            .eq("source", source)
+            .eq("symbol", symbol)
+            .eq("timeframe", "1Min")
+            .order("ts", { ascending: false })
+            .limit(90),
+        ),
+      );
+
+      const dedupMap = new Map<string, ShowcaseCandle>();
+      for (const c of candles) {
+        dedupMap.set(`${c.source}:${c.symbol}:${c.timeSec}`, c);
+      }
+      for (const res of fallbackCandleResults) {
+        const rows = (res.data ?? [])
+          .map((r) => mapCandleRow(r as Record<string, unknown>))
+          .filter((c): c is ShowcaseCandle => c !== null);
+        for (const c of rows) {
+          dedupMap.set(`${c.source}:${c.symbol}:${c.timeSec}`, c);
+        }
+      }
+      candles.length = 0;
+      candles.push(
+        ...Array.from(dedupMap.values()).sort((a, b) => a.timeSec - b.timeSec),
+      );
+    }
+
     const executions = (execsRes.data ?? [])
       .map((r) => mapExecutionRow(r as Record<string, unknown>))
       .filter((e): e is ShowcaseExecution => e !== null);

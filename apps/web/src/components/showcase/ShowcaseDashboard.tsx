@@ -1,8 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { startTransition, useEffect, useMemo, useState } from "react";
-import { ArrowRight, GitFork, Pause, Play, Star } from "lucide-react";
+import { startTransition, useMemo, useState } from "react";
+import { ArrowRight, GitFork, Star } from "lucide-react";
 import {
   BaturLogoMark,
   ExchangeLogo,
@@ -10,17 +10,22 @@ import {
 } from "@/components/showcase/BrandMarks";
 import { MiniCandlestickPreview } from "@/components/showcase/MiniCandlestickPreview";
 import { useLiveShowcaseFeed } from "@/hooks/useLiveShowcaseFeed";
-import { cn } from "@/lib/format";
+import {
+  classifyHeartbeatFreshness,
+  cn,
+  resolveVenueHeartbeat,
+} from "@/lib/format";
 import type { GitHubRepoStats } from "@/lib/github";
 import {
+  buildCalloutsForExchange,
   buildShowcaseOrderFeed,
   extractMiniCandles,
   resolveHeroCandlesForExchange,
   SHOWCASE_EXCHANGE_BY_ID,
   SHOWCASE_EXCHANGES,
-  type ShowcaseAgentOrder,
   type ShowcaseExchangeId,
 } from "@/lib/showcase-data";
+import { VENUES } from "@/lib/venues";
 import type { InitialShowcaseState } from "@/types/showcase";
 
 function HeroSceneSkeleton() {
@@ -52,55 +57,12 @@ interface ShowcaseDashboardProps {
   github: GitHubRepoStats;
 }
 
-const STREAM_MINUTE_OFFSETS = [1, 3, 5, 7, 9, 12, 14, 17, 20, 23] as const;
-
-const ROTATING_SIMULATED_FILLS: readonly Omit<
-  ShowcaseAgentOrder,
-  "id" | "timeLabel"
->[] = [
-  { agent: "Agent-02", exchange: "binance", side: "BUY", amountLabel: "0.38 BTC" },
-  { agent: "Agent-05", exchange: "okx", side: "BUY", amountLabel: "6.4 ETH" },
-  { agent: "Agent-04", exchange: "bybit", side: "SELL", amountLabel: "95 SOL" },
-  { agent: "Agent-01", exchange: "coinbase", side: "BUY", amountLabel: "0.24 BTC" },
-  { agent: "Agent-08", exchange: "dydx", side: "BUY", amountLabel: "18,500 ARB" },
-  { agent: "Agent-07", exchange: "kraken", side: "SELL", amountLabel: "640 LINK" },
-  { agent: "Agent-03", exchange: "binance", side: "BUY", amountLabel: "42 BNB" },
-  { agent: "Agent-09", exchange: "bybit", side: "BUY", amountLabel: "320 AVAX" },
-];
-
-function formatUtcHHMM(ms: number): string {
-  const date = new Date(ms);
-  if (Number.isNaN(date.getTime())) return "--:--";
-  return date.toISOString().slice(11, 16);
-}
-
-function hydrateSeedOrderTimestamps(
-  orders: ShowcaseAgentOrder[],
-  anchorIso: string,
-): ShowcaseAgentOrder[] {
-  const anchorMs = Date.parse(anchorIso);
-  if (!Number.isFinite(anchorMs)) return orders;
-  return orders.map((order, idx) => {
-    if (order.isLive) return order;
-    const offsetMin = STREAM_MINUTE_OFFSETS[idx] ?? (idx + 1) * 2;
-    return {
-      ...order,
-      timeLabel: formatUtcHHMM(anchorMs - offsetMin * 60_000),
-    };
-  });
-}
-
 export function ShowcaseDashboard({
   initialData,
   github,
 }: ShowcaseDashboardProps) {
   const [selectedExchangeId, setSelectedExchangeId] =
-    useState<ShowcaseExchangeId>("binance");
-  const [streamPaused, setStreamPaused] = useState(false);
-  const [simulatedOrders, setSimulatedOrders] = useState<ShowcaseAgentOrder[]>(
-    [],
-  );
-  const [newestOrderId, setNewestOrderId] = useState<string | null>(null);
+    useState<ShowcaseExchangeId>("alpaca");
 
   const feed = useLiveShowcaseFeed({ initialData });
 
@@ -119,47 +81,31 @@ export function ShowcaseDashboard({
 
   const activeCandles = heroCandlesByExchange[selectedExchangeId];
 
-  // Calm chronological stream tick so the showcase feels genuinely alive while respecting reduced motion and pause
-  useEffect(() => {
-    if (streamPaused) return;
-    if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const activeCallouts = useMemo(
+    () =>
+      buildCalloutsForExchange(
+        selectedExchange,
+        activeCandles,
+        feed.executions,
+      ),
+    [selectedExchange, activeCandles, feed.executions],
+  );
 
-    let step = 0;
-    const timer = window.setInterval(() => {
-      const template =
-        ROTATING_SIMULATED_FILLS[step % ROTATING_SIMULATED_FILLS.length];
-      step += 1;
-      const id = `tick-${Date.now()}-${step}`;
-      const nextOrder: ShowcaseAgentOrder = {
-        id,
-        timeLabel: formatUtcHHMM(Date.now()),
-        ...template,
-      };
-      setNewestOrderId(id);
-      setSimulatedOrders((prev) => [nextOrder, ...prev].slice(0, 10));
-    }, 16_000);
+  const visibleOrders = useMemo(
+    () => buildShowcaseOrderFeed(feed.executions, 10),
+    [feed.executions],
+  );
 
-    return () => window.clearInterval(timer);
-  }, [streamPaused]);
-
-  const baseFeedOrders = useMemo(() => {
-    const merged = buildShowcaseOrderFeed(feed.executions, 10);
-    return hydrateSeedOrderTimestamps(merged, initialData.loadedAt);
-  }, [feed.executions, initialData.loadedAt]);
-
-  const visibleOrders = useMemo(() => {
-    const combined = [...simulatedOrders, ...baseFeedOrders];
-    const seen = new Set<string>();
-    const deduped: ShowcaseAgentOrder[] = [];
-    for (const item of combined) {
-      if (seen.has(item.id)) continue;
-      seen.add(item.id);
-      deduped.push(item);
-      if (deduped.length >= 10) break;
-    }
-    return deduped;
-  }, [simulatedOrders, baseFeedOrders]);
+  const liveVenueCount = useMemo(
+    () =>
+      VENUES.filter(
+        (v) =>
+          classifyHeartbeatFreshness(
+            resolveVenueHeartbeat(feed.heartbeats, v.id),
+          ) === "live",
+      ).length,
+    [feed.heartbeats],
+  );
 
   const handleSelectExchange = (id: ShowcaseExchangeId) => {
     startTransition(() => {
@@ -233,19 +179,25 @@ export function ShowcaseDashboard({
                 aria-hidden="true"
               />
               <span className="font-medium text-[#D1D8E0]">
-                9 Agents Active
+                {liveVenueCount > 0
+                  ? `${liveVenueCount}/4 Venues Live`
+                  : "4 Venues Connected"}
               </span>
               <span className="text-[#596270]" aria-hidden="true">
                 •
               </span>
-              <span className="text-[#8B949E]">Live Execution Engine</span>
+              <span className="text-[#8B949E]">
+                {liveVenueCount > 0
+                  ? "Live Execution Engine"
+                  : "Paper Execution Engine"}
+              </span>
             </div>
           </div>
         </header>
 
         {/* Main 2-Column Showcase Body (~72% Left Hero + Bottom Strip | ~28% Right Order Stream) */}
         <main className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_308px] xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_336px]">
-          {/* Left Column: 3D Hero Centerpiece + 6 Connected Exchanges Strip */}
+          {/* Left Column: 3D Hero Centerpiece + 4 Connected Exchanges Strip */}
           <div className="flex min-h-0 flex-col justify-between gap-4">
             {/* 2. Main Hero Centerpiece: 3D Isometric Candlestick Chart */}
             <section
@@ -255,11 +207,15 @@ export function ShowcaseDashboard({
               <IsometricCandleScene
                 exchange={selectedExchange}
                 candles={activeCandles}
+                callouts={activeCallouts}
               />
             </section>
 
-            {/* 4. Bottom Strip: CONNECTED EXCHANGES (6 equal-width rounded cards) */}
-            <section aria-labelledby="connected-exchanges-heading" className="shrink-0">
+            {/* 4. Bottom Strip: CONNECTED EXCHANGES (4 real project venues) */}
+            <section
+              aria-labelledby="connected-exchanges-heading"
+              className="shrink-0"
+            >
               <div className="mb-2.5 flex items-center justify-between">
                 <h2
                   id="connected-exchanges-heading"
@@ -272,11 +228,11 @@ export function ShowcaseDashboard({
                   <span className="font-medium text-[#D1D8E0]">
                     {selectedExchange.name}
                   </span>{" "}
-                  · {selectedExchange.symbol}
+                  · {selectedExchange.symbol} · {selectedExchange.accountLabel}
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {SHOWCASE_EXCHANGES.map((ex) => {
                   const isSelected = ex.id === selectedExchangeId;
                   const miniCandles = extractMiniCandles(
@@ -290,25 +246,30 @@ export function ShowcaseDashboard({
                       onClick={() => handleSelectExchange(ex.id)}
                       aria-pressed={isSelected}
                       className={cn(
-                        "group flex flex-col justify-between rounded-xl border p-3 text-left transition-colors",
+                        "group flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors",
                         isSelected
                           ? "border-white/[0.26] bg-[#1D232E]"
                           : "border-white/[0.08] bg-[#181D25] hover:border-white/[0.16] hover:bg-[#1B212B]",
                       )}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <ExchangeLogo exchange={ex.id} size="md" />
-                        <div className="min-w-0">
-                          <div className="truncate text-[12px] font-semibold tracking-[0.03em] text-[#F0F6FC]">
-                            {ex.name}
-                          </div>
-                          <div className="truncate text-[10.5px] leading-tight text-[#8B949E]">
-                            {ex.pairLabel}
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <ExchangeLogo exchange={ex.id} size="md" />
+                          <div className="min-w-0">
+                            <div className="truncate text-[12.5px] font-semibold tracking-[0.03em] text-[#F0F6FC]">
+                              {ex.name}
+                            </div>
+                            <div className="truncate text-[11px] leading-tight text-[#8B949E]">
+                              {ex.pairLabel}
+                            </div>
                           </div>
                         </div>
+                        <span className="shrink-0 rounded border border-white/[0.06] bg-white/[0.025] px-1.5 py-[1px] text-[10px] font-medium text-[#8B949E]">
+                          {ex.quoteCurrency}
+                        </span>
                       </div>
 
-                      <div className="mt-2.5">
+                      <div className="mt-3">
                         <MiniCandlestickPreview candles={miniCandles} />
                       </div>
                     </button>
@@ -323,42 +284,23 @@ export function ShowcaseDashboard({
             aria-labelledby="last-orders-heading"
             className="flex min-h-0 flex-col rounded-2xl border border-white/[0.08] bg-[#181D25] px-4 py-4 sm:px-5"
           >
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-white/[0.07]">
-              <div>
-                <h2
-                  id="last-orders-heading"
-                  className="text-[13.5px] font-semibold uppercase tracking-[0.04em] text-[#F0F6FC]"
-                >
-                  LAST 10 AGENT ORDERS
-                </h2>
-                <p className="mt-0.5 text-[11.5px] text-[#8B949E]">
-                  Live Stream
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setStreamPaused((prev) => !prev)}
-                aria-label={
-                  streamPaused
-                    ? "Resume live order stream"
-                    : "Pause live order stream"
-                }
-                className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.06] bg-transparent text-[#6E7681] transition-colors hover:border-white/[0.14] hover:bg-white/[0.04] hover:text-[#D1D8E0]"
+            <div className="border-b border-white/[0.07] pb-3">
+              <h2
+                id="last-orders-heading"
+                className="text-[13.5px] font-semibold uppercase tracking-[0.04em] text-[#F0F6FC]"
               >
-                {streamPaused ? (
-                  <Play className="h-3 w-3" aria-hidden="true" />
-                ) : (
-                  <Pause className="h-3 w-3" aria-hidden="true" />
-                )}
-              </button>
+                LAST 10 AGENT ORDERS
+              </h2>
+              <p className="mt-0.5 text-[11.5px] text-[#8B949E]">
+                Live Stream · Supabase Realtime
+              </p>
             </div>
 
             <ol className="flex flex-1 flex-col justify-between divide-y divide-white/[0.06] overflow-y-auto">
               {visibleOrders.map((order) => {
                 const isBuy = order.side === "BUY";
                 const exMeta = SHOWCASE_EXCHANGE_BY_ID[order.exchange];
-                const isNewest = order.id === newestOrderId;
+                const isNewest = order.id === feed.newestTapeId;
 
                 return (
                   <li

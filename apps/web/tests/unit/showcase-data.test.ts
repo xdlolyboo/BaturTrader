@@ -1,63 +1,127 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCalloutsForExchange,
   buildShowcaseOrderFeed,
   computeTrendCurvePoints,
   extractMiniCandles,
-  INITIAL_AGENT_ORDERS,
   mapExecutionToAgentOrder,
   resolveHeroCandlesForExchange,
+  SHOWCASE_EXCHANGE_BY_ID,
   SHOWCASE_EXCHANGES,
 } from "@/lib/showcase-data";
-import type { ShowcaseExecution } from "@/types/showcase";
+import type { ShowcaseCandle, ShowcaseExecution } from "@/types/showcase";
 
-describe("Batur Trader showcase data & exchange mapping", () => {
-  it("exposes all 6 connected showcase exchanges with 18 candles and non-empty callouts", () => {
+describe("Batur Trader 4-venue real-data showcase mapping", () => {
+  it("exposes strictly the 4 real backend exchanges with 18 fallback candles each", () => {
     expect(SHOWCASE_EXCHANGES.map((e) => e.id)).toEqual([
+      "alpaca",
       "binance",
-      "okx",
       "bybit",
-      "coinbase",
-      "dydx",
-      "kraken",
+      "okx",
     ]);
 
     for (const ex of SHOWCASE_EXCHANGES) {
-      expect(ex.candles).toHaveLength(18);
-      expect(ex.callouts.length).toBeGreaterThanOrEqual(4);
-      expect(extractMiniCandles(ex.candles)).toHaveLength(10);
-      expect(computeTrendCurvePoints(ex.candles)).toHaveLength(18);
+      expect(ex.fallbackCandles).toHaveLength(18);
+      expect(extractMiniCandles(ex.fallbackCandles)).toHaveLength(10);
+      expect(computeTrendCurvePoints(ex.fallbackCandles)).toHaveLength(18);
     }
   });
 
-  it("maps live Supabase executions into the 2-line showcase order feed and caps at 10 rows", () => {
-    const freshExec: ShowcaseExecution = {
-      exec_id: "exec-live-1",
-      order_id: "order-live-1",
-      venue: "binance_testnet",
-      symbol: "BTC/USDT",
-      side: "BUY",
-      price: "96250.00",
-      qty: "0.42",
-      fee: "0.0001",
-      status: "FILLED",
-      ts: new Date().toISOString(),
-    };
+  it("maps real Supabase executions directly into the order feed without fabricating extras", () => {
+    const realExecs: ShowcaseExecution[] = [
+      {
+        exec_id: "exec-1",
+        order_id: "order-1",
+        venue: "alpaca_paper",
+        symbol: "ETH/USD",
+        side: "BUY",
+        price: "1466.8",
+        qty: "0.016881526",
+        fee: "0",
+        status: "FILLED",
+        ts: "2026-12-17T16:40:06.935505+00:00",
+      },
+      {
+        exec_id: "exec-2",
+        order_id: "order-2",
+        venue: "okx_demo",
+        symbol: "BTC/USDT",
+        side: "SELL",
+        price: "46120.5",
+        qty: "0.0025",
+        fee: "0.01",
+        status: "FILLED",
+        ts: "2026-12-17T16:45:00+00:00",
+      },
+    ];
 
-    const mapped = mapExecutionToAgentOrder(freshExec);
-    expect(mapped.exchange).toBe("binance");
+    const mapped = mapExecutionToAgentOrder(realExecs[0]);
+    expect(mapped.exchange).toBe("alpaca");
     expect(mapped.side).toBe("BUY");
-    expect(mapped.amountLabel).toBe("0.42 BTC");
-    expect(mapped.agent).toMatch(/^Agent-0[1-9]$/);
+    expect(mapped.timeLabel).toBe("16:40");
+    expect(mapped.amountLabel).toBe("0.0169 ETH");
 
-    const feed = buildShowcaseOrderFeed([freshExec], 10);
-    expect(feed).toHaveLength(10);
-    expect(feed[0].id).toBe("live:exec-live-1");
-    expect(feed[1].id).toBe(INITIAL_AGENT_ORDERS[0].id);
+    const feed = buildShowcaseOrderFeed(realExecs, 10);
+    expect(feed).toHaveLength(2);
+    expect(feed[0].id).toBe("exec:exec-2");
+    expect(feed[1].id).toBe("exec:exec-1");
   });
 
-  it("falls back to curated editorial candles when live candle count is insufficient", () => {
-    const candles = resolveHeroCandlesForExchange("binance", []);
-    expect(candles).toHaveLength(18);
-    expect(candles[0].open).toBeGreaterThan(0);
+  it("aggregates real 1Min Supabase candles into 18 normalized bars and anchors real execution pins", () => {
+    const startSec = 1797520000;
+    const realCandles: ShowcaseCandle[] = Array.from({ length: 36 }, (_, i) => {
+      const base = 45000 + i * 25;
+      return {
+        ts: new Date((startSec + i * 60) * 1000).toISOString(),
+        timeSec: startSec + i * 60,
+        symbol: "BTC/USD",
+        source: "ALPACA",
+        open: base,
+        high: base + 40,
+        low: base - 20,
+        close: base + 20,
+        volume: 1.5,
+      };
+    });
+
+    const heroBars = resolveHeroCandlesForExchange("alpaca", realCandles);
+    expect(heroBars).toHaveLength(18);
+    expect(heroBars[0].priceOpen).toBe(45000);
+    expect(heroBars[17].priceClose).toBe(45000 + 35 * 25 + 20);
+
+    const execs: ShowcaseExecution[] = [
+      {
+        exec_id: "exec-win-1",
+        order_id: "ord-win-1",
+        venue: "alpaca_paper",
+        symbol: "BTC/USD",
+        side: "BUY",
+        price: "45250",
+        qty: "0.001",
+        fee: "0",
+        status: "FILLED",
+        ts: new Date((startSec + 10 * 60) * 1000).toISOString(),
+      },
+      {
+        exec_id: "exec-win-2",
+        order_id: "ord-win-2",
+        venue: "alpaca_paper",
+        symbol: "BTC/USD",
+        side: "SELL",
+        price: "45600",
+        qty: "0.001",
+        fee: "0",
+        status: "FILLED",
+        ts: new Date((startSec + 24 * 60) * 1000).toISOString(),
+      },
+    ];
+
+    const callouts = buildCalloutsForExchange(
+      SHOWCASE_EXCHANGE_BY_ID.alpaca,
+      heroBars,
+      execs,
+    );
+    expect(callouts.some((p) => p.actionText === "Bought BTC")).toBe(true);
+    expect(callouts.some((p) => p.actionText === "Sold BTC")).toBe(true);
   });
 });

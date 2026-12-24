@@ -51,6 +51,20 @@ export function ExchangeLogo({
   const dim = size === "sm" ? "h-4 w-4" : "h-7 w-7";
 
   switch (exchange) {
+    case "alpaca":
+      return (
+        <svg viewBox="0 0 24 24" className={dim} aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="5.5" fill="#E3B63D" />
+          {/* Minimalist geometric Alpaca head/ears silhouette */}
+          <path
+            d="M9.4 6.2 8.2 9.4c-1.1.4-1.9 1.4-1.9 2.7 0 1.4 1 2.5 2.4 2.7v3h6.6v-3.2c1.1-.4 1.9-1.4 1.9-2.6 0-1.1-.7-2.1-1.7-2.5L14.3 6.2l-1.5 2.4h-1.9L9.4 6.2Z"
+            fill="#11141A"
+          />
+          <circle cx="10.2" cy="11.7" r="0.85" fill="#E3B63D" />
+          <circle cx="13.8" cy="11.7" r="0.85" fill="#E3B63D" />
+        </svg>
+      );
+
     case "binance":
       return (
         <svg viewBox="0 0 24 24" className={dim} aria-hidden="true">
@@ -58,27 +72,6 @@ export function ExchangeLogo({
             fill="#E5B236"
             d="M12 3.2 7.45 7.75l1.68 1.68L12 6.56l2.87 2.87 1.68-1.68L12 3.2Zm-7.12 7.12L3.2 12l1.68 1.68L6.56 12l-1.68-1.68Zm14.24 0L17.44 12l1.68 1.68L20.8 12l-1.68-1.68ZM12 10.32 10.32 12 12 13.68 13.68 12 12 10.32Zm0 7.12-2.87-2.87-1.68 1.68L12 20.8l4.55-4.55-1.68-1.68L12 17.44Z"
           />
-        </svg>
-      );
-
-    case "okx":
-      return (
-        <svg viewBox="0 0 24 24" className={dim} aria-hidden="true">
-          <rect
-            x="1.5"
-            y="1.5"
-            width="21"
-            height="21"
-            rx="5"
-            fill="#0F1319"
-            stroke="rgba(255,255,255,0.12)"
-            strokeWidth="1"
-          />
-          <rect x="5.5" y="5.5" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
-          <rect x="14.7" y="5.5" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
-          <rect x="10.1" y="10.1" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
-          <rect x="5.5" y="14.7" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
-          <rect x="14.7" y="14.7" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
         </svg>
       );
 
@@ -111,18 +104,7 @@ export function ExchangeLogo({
         </svg>
       );
 
-    case "coinbase":
-      return (
-        <svg viewBox="0 0 24 24" className={dim} aria-hidden="true">
-          <rect x="2" y="2" width="20" height="20" rx="5.5" fill="#2563EB" />
-          <path
-            d="M15.8 9.2a4.6 4.6 0 1 0 0 5.6l-1.9-1.35a2.35 2.35 0 1 1 0-2.9l1.9-1.35Z"
-            fill="#FFFFFF"
-          />
-        </svg>
-      );
-
-    case "dydx":
+    case "okx":
       return (
         <svg viewBox="0 0 24 24" className={dim} aria-hidden="true">
           <rect
@@ -131,33 +113,15 @@ export function ExchangeLogo({
             width="21"
             height="21"
             rx="5"
-            fill="#141922"
-            stroke="rgba(255,255,255,0.1)"
+            fill="#0F1319"
+            stroke="rgba(255,255,255,0.12)"
             strokeWidth="1"
           />
-          <path
-            d="M15.6 5.5 6.8 18.5h2.7l8.8-13h-2.7Z"
-            fill="#F0F6FC"
-          />
-          <path
-            d="M9.6 5.5 6.9 5.5l2.7 4 1.35-2-1.35-2Z"
-            fill="#9AA5B4"
-          />
-          <path
-            d="M14.4 18.5h2.7l-2.9-4.3-1.35 2 1.55 2.3Z"
-            fill="#6966FF"
-          />
-        </svg>
-      );
-
-    case "kraken":
-      return (
-        <svg viewBox="0 0 24 24" className={dim} aria-hidden="true">
-          <rect x="2" y="2" width="20" height="20" rx="5.5" fill="#6852D6" />
-          <path
-            d="M6.8 15.8v-3.7c0-2.7 2.2-4.7 5.2-4.7s5.2 2 5.2 4.7v3.7h-2v-3.2c0-.7-.5-1.1-1-1.1s-1 .4-1 1.1v3.2h-2.4v-3.2c0-.7-.5-1.1-1-1.1s-1 .4-1 1.1v3.2h-2Z"
-            fill="#F8FAFC"
-          />
+          <rect x="5.5" y="5.5" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
+          <rect x="14.7" y="5.5" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
+          <rect x="10.1" y="10.1" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
+          <rect x="5.5" y="14.7" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
+          <rect x="14.7" y="14.7" width="3.8" height="3.8" rx="0.6" fill="#F0F6FC" />
         </svg>
       );
   }

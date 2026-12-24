@@ -10,12 +10,10 @@ export const size = {
 export const contentType = "image/png";
 
 const EXCHANGES = [
-  "BINANCE",
-  "OKX",
-  "BYBIT",
-  "COINBASE",
-  "DYDX",
-  "KRAKEN",
+  "ALPACA · USD",
+  "BINANCE · USDT",
+  "BYBIT · USDT",
+  "OKX · USDT",
 ] as const;
 
 const PREVIEW_BARS = [
@@ -78,7 +76,7 @@ export default function OpenGraphImage() {
                 backgroundColor: "#34B37B",
               }}
             />
-            9 Agents Active · Live Execution Engine
+            4 Venues Connected · Paper Execution Engine
           </div>
 
           <div

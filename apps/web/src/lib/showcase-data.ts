@@ -1,18 +1,17 @@
 import { formatQty, parseDecimal } from "@/lib/format";
 import type {
   CandleSource,
+  QuoteCurrency,
   ShowcaseCandle,
   ShowcaseExecution,
   VenueId,
 } from "@/types/showcase";
 
-export type ShowcaseExchangeId =
-  | "binance"
-  | "okx"
-  | "bybit"
-  | "coinbase"
-  | "dydx"
-  | "kraken";
+/**
+ * Exact 1:1 exchange set supported by the BaturTrade backend
+ * (services/executor/src/executor/adapters & services/ingest/src/ingest/symbols.py).
+ */
+export type ShowcaseExchangeId = "alpaca" | "binance" | "bybit" | "okx";
 
 export interface HeroCandle {
   index: number;
@@ -20,11 +19,12 @@ export interface HeroCandle {
   high: number;
   low: number;
   close: number;
-  /** Display reference price for subtle hover readout */
   priceOpen: number;
   priceHigh: number;
   priceLow: number;
   priceClose: number;
+  startSec?: number;
+  endSec?: number;
 }
 
 export interface HeroCalloutPin {
@@ -39,16 +39,15 @@ export interface HeroCalloutPin {
 
 export interface ShowcaseExchangeConfig {
   id: ShowcaseExchangeId;
+  venueId: VenueId;
+  source: CandleSource;
   name: string;
   pairLabel: string;
   symbol: string;
   baseAsset: string;
-  referencePrice: number;
-  priceScale: number;
-  supabaseSource?: CandleSource;
-  supabaseVenue?: VenueId;
-  candles: HeroCandle[];
-  callouts: HeroCalloutPin[];
+  quoteCurrency: QuoteCurrency;
+  accountLabel: string;
+  fallbackCandles: HeroCandle[];
 }
 
 export interface ShowcaseAgentOrder {
@@ -58,16 +57,12 @@ export interface ShowcaseAgentOrder {
   exchange: ShowcaseExchangeId;
   side: "BUY" | "SELL";
   amountLabel: string;
-  isLive?: boolean;
+  isLive: boolean;
 }
 
-/**
- * Raw normalized OHLC profiles (0..10 vertical domain) crafted for clean,
- * architectural 3D isometric silhouettes across all 6 connected exchanges.
- */
 type RawBar = readonly [open: number, high: number, low: number, close: number];
 
-function buildCandles(
+function buildFallbackCandles(
   bars: readonly RawBar[],
   basePrice: number,
   priceStep: number,
@@ -85,438 +80,139 @@ function buildCandles(
   }));
 }
 
-// Sculpted to mirror the editorial wave: steady rise -> crisp mid pullback -> recovery -> peak ascent
-const BINANCE_BARS: readonly RawBar[] = [
-  [0.7, 3.3, 0.25, 2.45],
-  [2.35, 3.45, 1.15, 1.68],
-  [1.75, 4.0, 1.3, 3.28],
-  [3.25, 4.9, 2.65, 4.25],
-  [4.2, 5.65, 3.5, 5.05],
-  [5.15, 5.85, 2.25, 3.05],
-  [3.02, 4.05, 1.6, 2.25],
-  [2.1, 3.85, 1.45, 3.1],
-  [2.6, 3.25, 0.75, 1.38],
-  [1.45, 3.5, 1.0, 2.82],
-  [2.78, 4.65, 2.25, 3.88],
-  [3.85, 6.25, 3.3, 5.6],
-  [5.55, 7.65, 4.95, 7.05],
-  [6.95, 7.6, 4.8, 5.55],
-  [5.6, 6.45, 3.85, 4.55],
-  [4.5, 5.9, 3.7, 5.25],
-  [5.22, 7.85, 4.6, 7.15],
-  [7.1, 9.35, 6.35, 8.75],
+// Offline/CI-only fallback shapes (used strictly when Supabase is not configured)
+const ALPACA_FALLBACK: readonly RawBar[] = [
+  [1.4, 3.2, 0.8, 2.6],
+  [2.55, 3.6, 1.5, 1.95],
+  [2.0, 4.1, 1.6, 3.4],
+  [3.38, 4.9, 2.8, 4.3],
+  [4.28, 5.6, 3.6, 5.05],
+  [5.1, 5.7, 2.7, 3.3],
+  [3.28, 4.1, 1.9, 2.55],
+  [2.5, 4.2, 1.9, 3.55],
+  [3.5, 4.0, 1.6, 2.1],
+  [2.15, 3.9, 1.7, 3.3],
+  [3.28, 4.9, 2.8, 4.35],
+  [4.32, 6.2, 3.8, 5.7],
+  [5.68, 7.5, 5.1, 6.95],
+  [6.9, 7.5, 5.0, 5.75],
+  [5.78, 6.5, 4.3, 4.95],
+  [4.92, 6.2, 4.2, 5.65],
+  [5.62, 7.8, 5.0, 7.25],
+  [7.2, 9.1, 6.5, 8.6],
 ];
 
-const OKX_BARS: readonly RawBar[] = [
-  [1.2, 3.4, 0.7, 2.85],
-  [2.8, 4.85, 2.2, 4.25],
-  [4.2, 5.1, 2.55, 3.15],
-  [3.18, 5.45, 2.75, 4.92],
-  [4.88, 6.55, 4.15, 5.95],
-  [5.9, 6.65, 3.65, 4.28],
-  [4.3, 4.95, 2.15, 2.85],
-  [2.9, 4.9, 2.4, 4.32],
-  [4.28, 6.15, 3.75, 5.55],
-  [5.5, 6.2, 3.85, 4.42],
-  [4.45, 6.85, 3.95, 6.28],
-  [6.25, 7.85, 5.55, 7.22],
-  [7.18, 7.9, 5.2, 5.88],
-  [5.92, 7.85, 5.3, 7.3],
-  [7.25, 8.55, 6.5, 7.95],
-  [7.9, 8.45, 5.95, 6.62],
-  [6.65, 8.65, 6.15, 8.05],
-  [8.0, 9.35, 7.25, 8.8],
+const BINANCE_FALLBACK: readonly RawBar[] = [
+  [2.2, 3.8, 1.6, 3.3],
+  [3.28, 4.9, 2.7, 4.4],
+  [4.35, 5.1, 2.9, 3.4],
+  [3.42, 5.2, 3.0, 4.75],
+  [4.72, 6.2, 4.1, 5.7],
+  [5.68, 6.3, 3.9, 4.5],
+  [4.52, 5.1, 2.6, 3.15],
+  [3.18, 5.0, 2.7, 4.45],
+  [4.42, 6.1, 3.9, 5.55],
+  [5.52, 6.2, 4.0, 4.65],
+  [4.68, 6.7, 4.2, 6.2],
+  [6.18, 7.6, 5.6, 7.05],
+  [7.02, 7.7, 5.3, 5.95],
+  [5.98, 7.8, 5.4, 7.25],
+  [7.2, 8.4, 6.5, 7.85],
+  [7.8, 8.3, 6.1, 6.75],
+  [6.78, 8.5, 6.3, 7.95],
+  [7.92, 9.2, 7.2, 8.65],
 ];
 
-const BYBIT_BARS: readonly RawBar[] = [
-  [2.6, 4.2, 1.8, 3.65],
-  [3.6, 5.55, 3.0, 4.95],
-  [4.9, 5.5, 2.95, 3.55],
-  [3.58, 4.2, 1.35, 2.05],
-  [2.1, 4.15, 1.65, 3.62],
-  [3.6, 5.8, 3.05, 5.25],
-  [5.22, 6.95, 4.6, 6.38],
-  [6.32, 6.9, 4.05, 4.72],
-  [4.75, 5.45, 2.65, 3.35],
-  [3.4, 5.65, 2.95, 5.1],
-  [5.08, 7.15, 4.55, 6.58],
-  [6.55, 7.2, 4.75, 5.32],
-  [5.35, 7.55, 4.85, 7.0],
-  [6.95, 8.55, 6.3, 7.92],
-  [7.88, 8.5, 5.8, 6.48],
-  [6.5, 7.95, 5.9, 7.45],
-  [7.42, 8.95, 6.8, 8.38],
-  [8.35, 9.4, 7.55, 8.85],
+const BYBIT_FALLBACK: readonly RawBar[] = [
+  [3.1, 4.4, 2.1, 2.65],
+  [2.68, 4.2, 2.2, 3.7],
+  [3.68, 5.3, 3.1, 4.8],
+  [4.75, 5.5, 3.2, 3.85],
+  [3.88, 4.5, 1.9, 2.45],
+  [2.48, 4.3, 2.0, 3.8],
+  [3.78, 5.6, 3.3, 5.1],
+  [5.08, 6.5, 4.5, 6.0],
+  [5.95, 6.6, 4.1, 4.75],
+  [4.78, 6.5, 4.3, 5.95],
+  [5.92, 7.3, 5.3, 6.8],
+  [6.78, 7.4, 4.9, 5.55],
+  [5.58, 7.1, 5.1, 6.6],
+  [6.58, 8.0, 6.0, 7.45],
+  [7.4, 8.0, 5.7, 6.35],
+  [6.38, 8.1, 5.9, 7.6],
+  [7.58, 8.8, 7.0, 8.25],
+  [8.22, 9.2, 7.5, 8.7],
 ];
 
-const COINBASE_BARS: readonly RawBar[] = [
-  [0.9, 3.1, 0.45, 2.52],
-  [2.5, 4.25, 2.0, 3.68],
-  [3.65, 5.35, 3.1, 4.78],
-  [4.72, 5.45, 2.95, 3.58],
-  [3.6, 5.5, 3.05, 4.98],
-  [4.95, 6.45, 4.35, 5.88],
-  [5.85, 6.4, 3.75, 4.35],
-  [4.38, 5.15, 2.35, 3.02],
-  [3.05, 5.25, 2.6, 4.72],
-  [4.7, 6.4, 4.15, 5.85],
-  [5.8, 6.5, 4.25, 4.88],
-  [4.9, 6.95, 4.4, 6.42],
-  [6.4, 7.85, 5.8, 7.3],
-  [7.25, 7.9, 5.45, 6.12],
-  [6.15, 7.95, 5.65, 7.48],
-  [7.45, 8.65, 6.85, 8.08],
-  [8.02, 8.6, 6.35, 7.05],
-  [7.08, 9.2, 6.65, 8.68],
-];
-
-const DYDX_BARS: readonly RawBar[] = [
-  [3.8, 4.8, 2.0, 2.65],
-  [2.68, 4.35, 2.15, 3.82],
-  [3.8, 5.55, 3.2, 4.98],
-  [4.95, 5.75, 3.15, 3.78],
-  [3.82, 4.45, 1.55, 2.25],
-  [2.28, 4.1, 1.75, 3.55],
-  [3.52, 5.65, 3.0, 5.08],
-  [5.05, 6.75, 4.4, 6.18],
-  [6.12, 6.8, 4.05, 4.72],
-  [4.75, 6.75, 4.2, 6.22],
-  [6.2, 7.65, 5.55, 7.08],
-  [7.02, 7.6, 4.85, 5.52],
-  [5.55, 7.15, 5.0, 6.62],
-  [6.6, 8.2, 6.05, 7.62],
-  [7.58, 8.2, 5.65, 6.32],
-  [6.35, 8.25, 5.85, 7.75],
-  [7.72, 8.95, 7.05, 8.38],
-  [8.35, 9.35, 7.55, 8.82],
-];
-
-const KRAKEN_BARS: readonly RawBar[] = [
-  [0.85, 2.95, 0.4, 2.38],
-  [2.35, 4.15, 1.85, 3.55],
-  [3.52, 4.25, 1.95, 2.55],
-  [2.58, 4.75, 2.1, 4.2],
-  [4.18, 5.8, 3.6, 5.22],
-  [5.18, 5.85, 3.15, 3.78],
-  [3.8, 5.45, 3.25, 4.92],
-  [4.9, 6.45, 4.3, 5.92],
-  [5.88, 6.5, 4.05, 4.65],
-  [4.68, 5.35, 2.75, 3.45],
-  [3.48, 5.85, 3.0, 5.32],
-  [5.3, 7.05, 4.75, 6.5],
-  [6.45, 7.1, 4.85, 5.48],
-  [5.5, 7.45, 5.0, 6.92],
-  [6.9, 8.3, 6.25, 7.75],
-  [7.7, 8.35, 5.95, 6.62],
-  [6.65, 8.65, 6.15, 8.12],
-  [8.1, 9.3, 7.35, 8.75],
+const OKX_FALLBACK: readonly RawBar[] = [
+  [1.0, 2.9, 0.5, 2.4],
+  [2.38, 4.1, 1.9, 3.55],
+  [3.52, 4.2, 2.0, 2.6],
+  [2.62, 4.7, 2.2, 4.15],
+  [4.12, 5.7, 3.6, 5.15],
+  [5.12, 5.8, 3.2, 3.8],
+  [3.82, 5.4, 3.3, 4.85],
+  [4.82, 6.4, 4.3, 5.85],
+  [5.82, 6.45, 4.1, 4.65],
+  [4.68, 5.3, 2.8, 3.5],
+  [3.52, 5.8, 3.1, 5.25],
+  [5.22, 7.0, 4.7, 6.45],
+  [6.42, 7.05, 4.9, 5.5],
+  [5.52, 7.4, 5.0, 6.85],
+  [6.82, 8.25, 6.2, 7.7],
+  [7.68, 8.3, 6.0, 6.65],
+  [6.68, 8.6, 6.2, 8.05],
+  [8.02, 9.25, 7.3, 8.7],
 ];
 
 export const SHOWCASE_EXCHANGES: readonly ShowcaseExchangeConfig[] = [
   {
-    id: "binance",
-    name: "BINANCE",
-    pairLabel: "Live BTC Chart",
-    symbol: "BTC/USDT",
+    id: "alpaca",
+    venueId: "alpaca_paper",
+    source: "ALPACA",
+    name: "ALPACA",
+    pairLabel: "Live BTC/USD",
+    symbol: "BTC/USD",
     baseAsset: "BTC",
-    referencePrice: 94200,
-    priceScale: 420,
-    supabaseSource: "BINANCE",
-    supabaseVenue: "binance_testnet",
-    candles: buildCandles(BINANCE_BARS, 94200, 420),
-    callouts: [
-      {
-        id: "bin-1",
-        candleIndex: 2,
-        side: "BUY",
-        agent: "Agent-02",
-        actionText: "Bought BTC",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "bin-2",
-        candleIndex: 5,
-        side: "SELL",
-        agent: "Agent-04",
-        actionText: "Sold SOL",
-        position: "above",
-        stemPx: 36,
-      },
-      {
-        id: "bin-3",
-        candleIndex: 9,
-        side: "BUY",
-        agent: "Agent-03",
-        actionText: "Bought ETH",
-        position: "below",
-        stemPx: 28,
-      },
-      {
-        id: "bin-4",
-        candleIndex: 12,
-        side: "BUY",
-        agent: "Agent-02",
-        actionText: "Bought BTC",
-        position: "above",
-        stemPx: 30,
-      },
-      {
-        id: "bin-5",
-        candleIndex: 14,
-        side: "BUY",
-        agent: "Agent-01",
-        actionText: "Bought BTC",
-        position: "below",
-        stemPx: 26,
-      },
-    ],
+    quoteCurrency: "USD",
+    accountLabel: "Paper USD",
+    fallbackCandles: buildFallbackCandles(ALPACA_FALLBACK, 45050, 120),
   },
   {
-    id: "okx",
-    name: "OKX",
-    pairLabel: "Live ETH Chart",
-    symbol: "ETH/USDT",
-    baseAsset: "ETH",
-    referencePrice: 3280,
-    priceScale: 34,
-    supabaseSource: "OKX",
-    supabaseVenue: "okx_demo",
-    candles: buildCandles(OKX_BARS, 3280, 34),
-    callouts: [
-      {
-        id: "okx-1",
-        candleIndex: 3,
-        side: "BUY",
-        agent: "Agent-03",
-        actionText: "Bought ETH",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "okx-2",
-        candleIndex: 6,
-        side: "SELL",
-        agent: "Agent-06",
-        actionText: "Sold ETH",
-        position: "below",
-        stemPx: 26,
-      },
-      {
-        id: "okx-3",
-        candleIndex: 11,
-        side: "BUY",
-        agent: "Agent-02",
-        actionText: "Bought ETH",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "okx-4",
-        candleIndex: 15,
-        side: "SELL",
-        agent: "Agent-03",
-        actionText: "Sold ETH",
-        position: "below",
-        stemPx: 28,
-      },
-    ],
+    id: "binance",
+    venueId: "binance_testnet",
+    source: "BINANCE",
+    name: "BINANCE",
+    pairLabel: "Live BTC/USDT",
+    symbol: "BTC/USDT",
+    baseAsset: "BTC",
+    quoteCurrency: "USDT",
+    accountLabel: "Testnet USDT",
+    fallbackCandles: buildFallbackCandles(BINANCE_FALLBACK, 47920, 80),
   },
   {
     id: "bybit",
+    venueId: "bybit_testnet",
+    source: "BYBIT",
     name: "BYBIT",
-    pairLabel: "Live SOL Chart",
-    symbol: "SOL/USDT",
-    baseAsset: "SOL",
-    referencePrice: 184,
-    priceScale: 3.4,
-    supabaseSource: "BYBIT",
-    supabaseVenue: "bybit_testnet",
-    candles: buildCandles(BYBIT_BARS, 184, 3.4),
-    callouts: [
-      {
-        id: "byb-1",
-        candleIndex: 3,
-        side: "SELL",
-        agent: "Agent-04",
-        actionText: "Sold SOL",
-        position: "below",
-        stemPx: 26,
-      },
-      {
-        id: "byb-2",
-        candleIndex: 6,
-        side: "BUY",
-        agent: "Agent-05",
-        actionText: "Bought SOL",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "byb-3",
-        candleIndex: 10,
-        side: "BUY",
-        agent: "Agent-04",
-        actionText: "Bought SOL",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "byb-4",
-        candleIndex: 14,
-        side: "SELL",
-        agent: "Agent-07",
-        actionText: "Sold AVAX",
-        position: "below",
-        stemPx: 28,
-      },
-    ],
-  },
-  {
-    id: "coinbase",
-    name: "COINBASE",
-    pairLabel: "Live BTC Chart",
-    symbol: "BTC/USD",
+    pairLabel: "Live BTC/USDT",
+    symbol: "BTC/USDT",
     baseAsset: "BTC",
-    referencePrice: 94250,
-    priceScale: 410,
-    supabaseSource: "ALPACA",
-    supabaseVenue: "alpaca_paper",
-    candles: buildCandles(COINBASE_BARS, 94250, 410),
-    callouts: [
-      {
-        id: "cb-1",
-        candleIndex: 2,
-        side: "BUY",
-        agent: "Agent-01",
-        actionText: "Bought BTC",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "cb-2",
-        candleIndex: 7,
-        side: "SELL",
-        agent: "Agent-08",
-        actionText: "Sold BTC",
-        position: "below",
-        stemPx: 26,
-      },
-      {
-        id: "cb-3",
-        candleIndex: 12,
-        side: "BUY",
-        agent: "Agent-01",
-        actionText: "Bought BTC",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "cb-4",
-        candleIndex: 16,
-        side: "SELL",
-        agent: "Agent-02",
-        actionText: "Sold BTC",
-        position: "below",
-        stemPx: 26,
-      },
-    ],
+    quoteCurrency: "USDT",
+    accountLabel: "Testnet USDT",
+    fallbackCandles: buildFallbackCandles(BYBIT_FALLBACK, 48190, 4),
   },
   {
-    id: "dydx",
-    name: "DYDX",
-    pairLabel: "Live ARB Chart",
-    symbol: "ARB/USD",
-    baseAsset: "ARB",
-    referencePrice: 1.02,
-    priceScale: 0.032,
-    candles: buildCandles(DYDX_BARS, 1.02, 0.032),
-    callouts: [
-      {
-        id: "dydx-1",
-        candleIndex: 4,
-        side: "SELL",
-        agent: "Agent-04",
-        actionText: "Sold ARB",
-        position: "below",
-        stemPx: 26,
-      },
-      {
-        id: "dydx-2",
-        candleIndex: 7,
-        side: "BUY",
-        agent: "Agent-09",
-        actionText: "Bought ARB",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "dydx-3",
-        candleIndex: 11,
-        side: "SELL",
-        agent: "Agent-04",
-        actionText: "Sold ARB",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "dydx-4",
-        candleIndex: 15,
-        side: "BUY",
-        agent: "Agent-05",
-        actionText: "Bought ARB",
-        position: "below",
-        stemPx: 26,
-      },
-    ],
-  },
-  {
-    id: "kraken",
-    name: "KRAKEN",
-    pairLabel: "Live LINK Chart",
-    symbol: "LINK/USD",
-    baseAsset: "LINK",
-    referencePrice: 19.4,
-    priceScale: 0.48,
-    candles: buildCandles(KRAKEN_BARS, 19.4, 0.48),
-    callouts: [
-      {
-        id: "krk-1",
-        candleIndex: 4,
-        side: "BUY",
-        agent: "Agent-04",
-        actionText: "Bought LINK",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "krk-2",
-        candleIndex: 9,
-        side: "SELL",
-        agent: "Agent-07",
-        actionText: "Sold LINK",
-        position: "below",
-        stemPx: 26,
-      },
-      {
-        id: "krk-3",
-        candleIndex: 14,
-        side: "BUY",
-        agent: "Agent-04",
-        actionText: "Bought LINK",
-        position: "above",
-        stemPx: 28,
-      },
-      {
-        id: "krk-4",
-        candleIndex: 15,
-        side: "SELL",
-        agent: "Agent-06",
-        actionText: "Sold LINK",
-        position: "below",
-        stemPx: 28,
-      },
-    ],
+    id: "okx",
+    venueId: "okx_demo",
+    source: "OKX",
+    name: "OKX",
+    pairLabel: "Live ETH/USDT",
+    symbol: "ETH/USDT",
+    baseAsset: "ETH",
+    quoteCurrency: "USDT",
+    accountLabel: "Demo USDT",
+    fallbackCandles: buildFallbackCandles(OKX_FALLBACK, 1452, 5.5),
   },
 ];
 
@@ -527,102 +223,68 @@ export const SHOWCASE_EXCHANGE_BY_ID: Record<
   SHOWCASE_EXCHANGES.map((item) => [item.id, item]),
 ) as Record<ShowcaseExchangeId, ShowcaseExchangeConfig>;
 
-export const INITIAL_AGENT_ORDERS: readonly ShowcaseAgentOrder[] = [
+export const VENUE_TO_SHOWCASE_EXCHANGE: Record<VenueId, ShowcaseExchangeId> = {
+  alpaca_paper: "alpaca",
+  binance_testnet: "binance",
+  bybit_testnet: "bybit",
+  okx_demo: "okx",
+};
+
+/** Fallback rows used strictly when Supabase is unconfigured or empty (e.g. CI). */
+export const FALLBACK_AGENT_ORDERS: readonly ShowcaseAgentOrder[] = [
   {
-    id: "seed-1",
-    timeLabel: "10:44",
-    agent: "Agent-02",
-    exchange: "binance",
+    id: "fallback-1",
+    timeLabel: "16:40",
+    agent: "Executor-ALP",
+    exchange: "alpaca",
     side: "BUY",
-    amountLabel: "0.42 BTC",
+    amountLabel: "0.0169 ETH",
+    isLive: false,
   },
   {
-    id: "seed-2",
-    timeLabel: "10:42",
-    agent: "Agent-04",
-    exchange: "bybit",
+    id: "fallback-2",
+    timeLabel: "16:37",
+    agent: "Executor-ALP",
+    exchange: "alpaca",
     side: "BUY",
-    amountLabel: "120 SOL",
+    amountLabel: "0.0247 ETH",
+    isLive: false,
   },
   {
-    id: "seed-3",
-    timeLabel: "10:40",
-    agent: "Agent-03",
-    exchange: "okx",
-    side: "SELL",
-    amountLabel: "5.2 ETH",
-  },
-  {
-    id: "seed-4",
-    timeLabel: "10:38",
-    agent: "Agent-06",
-    exchange: "binance",
-    side: "SELL",
-    amountLabel: "35 BNB",
-  },
-  {
-    id: "seed-5",
-    timeLabel: "10:36",
-    agent: "Agent-01",
-    exchange: "coinbase",
+    id: "fallback-3",
+    timeLabel: "16:28",
+    agent: "Executor-ALP",
+    exchange: "alpaca",
     side: "BUY",
-    amountLabel: "0.15 BTC",
+    amountLabel: "0.00057 BTC",
+    isLive: false,
   },
   {
-    id: "seed-6",
-    timeLabel: "10:33",
-    agent: "Agent-04",
-    exchange: "dydx",
-    side: "SELL",
-    amountLabel: "15,000 ARB",
-  },
-  {
-    id: "seed-7",
-    timeLabel: "10:31",
-    agent: "Agent-02",
-    exchange: "okx",
+    id: "fallback-4",
+    timeLabel: "16:20",
+    agent: "Executor-ALP",
+    exchange: "alpaca",
     side: "BUY",
-    amountLabel: "4.0 ETH",
+    amountLabel: "0.00067 BTC",
+    isLive: false,
   },
   {
-    id: "seed-8",
-    timeLabel: "10:28",
-    agent: "Agent-05",
-    exchange: "bybit",
+    id: "fallback-5",
+    timeLabel: "16:20",
+    agent: "Executor-ALP",
+    exchange: "alpaca",
     side: "BUY",
-    amountLabel: "450 AVAX",
-  },
-  {
-    id: "seed-9",
-    timeLabel: "10:25",
-    agent: "Agent-03",
-    exchange: "binance",
-    side: "SELL",
-    amountLabel: "80 SOL",
-  },
-  {
-    id: "seed-10",
-    timeLabel: "10:22",
-    agent: "Agent-04",
-    exchange: "kraken",
-    side: "BUY",
-    amountLabel: "780 LINK",
+    amountLabel: "0.0251 ETH",
+    isLive: false,
   },
 ];
-
-export const VENUE_TO_SHOWCASE_EXCHANGE: Record<VenueId, ShowcaseExchangeId> = {
-  binance_testnet: "binance",
-  okx_demo: "okx",
-  bybit_testnet: "bybit",
-  alpaca_paper: "coinbase",
-};
 
 function hashToAgentLabel(seed: string): string {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) {
     hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   }
-  const num = (hash % 9) + 1;
+  const num = (hash % 4) + 1;
   return `Agent-0${num}`;
 }
 
@@ -632,6 +294,35 @@ export function formatOrderHourMinute(iso: string): string {
   return date.toISOString().slice(11, 16);
 }
 
+function formatCompactAmount(qtyStr: string, baseAsset: string): string {
+  const parsedQty = parseDecimal(qtyStr);
+  if (parsedQty === null) return `${qtyStr} ${baseAsset}`;
+
+  let qtyText: string;
+  if (parsedQty >= 100) {
+    qtyText = new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: 1,
+    }).format(parsedQty);
+  } else if (parsedQty >= 1) {
+    qtyText = parsedQty.toFixed(3).replace(/\.?0+$/, "");
+  } else if (parsedQty >= 0.01) {
+    qtyText = parsedQty.toFixed(4).replace(/\.?0+$/, "");
+  } else {
+    qtyText = formatQty(parsedQty);
+  }
+
+  return `${qtyText} ${baseAsset}`;
+}
+
+function formatPinPrice(price: number, currency: QuoteCurrency): string {
+  const decimals = price >= 1000 ? 0 : price >= 10 ? 2 : 3;
+  const formatted = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(price);
+  return currency === "USD" ? `$${formatted}` : `${formatted} USDT`;
+}
+
 /**
  * Converts a real Supabase public execution row into the minimal
  * 2-line showcase agent order format.
@@ -639,91 +330,114 @@ export function formatOrderHourMinute(iso: string): string {
 export function mapExecutionToAgentOrder(
   exec: ShowcaseExecution,
 ): ShowcaseAgentOrder {
-  const exchange = VENUE_TO_SHOWCASE_EXCHANGE[exec.venue] ?? "binance";
+  const exchange = VENUE_TO_SHOWCASE_EXCHANGE[exec.venue] ?? "alpaca";
   const baseAsset = (exec.symbol.split("/")[0] || "BTC").toUpperCase();
-  const parsedQty = parseDecimal(exec.qty);
-  const qtyText =
-    parsedQty !== null
-      ? parsedQty >= 100
-        ? new Intl.NumberFormat("en-US", {
-            maximumFractionDigits: 1,
-          }).format(parsedQty)
-        : formatQty(parsedQty)
-      : exec.qty;
 
   return {
-    id: `live:${exec.exec_id}`,
+    id: `exec:${exec.exec_id}`,
     timeLabel: formatOrderHourMinute(exec.ts),
     agent: hashToAgentLabel(exec.order_id || exec.exec_id),
     exchange,
     side: exec.side,
-    amountLabel: `${qtyText} ${baseAsset}`,
+    amountLabel: formatCompactAmount(exec.qty, baseAsset),
     isLive: true,
   };
 }
 
 /**
- * Merges real live Supabase executions (when recent & available) at the top
- * of the 10-order feed, always guaranteeing exactly 10 clean showcase rows.
+ * Returns the latest real executions from Supabase (up to 10 rows), falling
+ * back only when Supabase is unconfigured or has zero recorded executions.
  */
 export function buildShowcaseOrderFeed(
   liveExecutions: ShowcaseExecution[],
   maxRows: number = 10,
 ): ShowcaseAgentOrder[] {
-  const nowMs = Date.now();
-  const recentThresholdMs = 24 * 60 * 60 * 1000;
-
-  // Only prioritize genuinely fresh executions (<24h) so paused demo windows
-  // never display week-old timestamps alongside a live stream.
-  const freshLive = liveExecutions
-    .filter((ex) => {
-      const ts = Date.parse(ex.ts);
-      return Number.isFinite(ts) && nowMs - ts <= recentThresholdMs;
-    })
-    .slice(0, maxRows)
-    .map(mapExecutionToAgentOrder);
-
-  return [...freshLive, ...INITIAL_AGENT_ORDERS].slice(0, maxRows);
+  if (liveExecutions.length > 0) {
+    return liveExecutions
+      .slice()
+      .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))
+      .slice(0, maxRows)
+      .map(mapExecutionToAgentOrder);
+  }
+  return FALLBACK_AGENT_ORDERS.slice(0, maxRows);
 }
 
 /**
- * If an exchange has >= 18 live Supabase candles in the last 24h, normalizes
- * the latest 18 bars into the clean 0..9.2 vertical space for the 3D scene;
- * otherwise returns the curated editorial candlestick sculpture.
+ * Aggregates real 1Min Supabase candles for an exchange into 18 chronological
+ * OHLC buckets (e.g. 90 × 1Min -> 18 × 5Min bars) normalized into the 3D scene's
+ * 0.8..8.9 vertical range while preserving exact real OHLC values for hover & pins.
  */
 export function resolveHeroCandlesForExchange(
   exchangeId: ShowcaseExchangeId,
   liveCandles: ShowcaseCandle[],
 ): HeroCandle[] {
   const config = SHOWCASE_EXCHANGE_BY_ID[exchangeId];
-  if (!config.supabaseSource || liveCandles.length < 18) {
-    return config.candles;
-  }
-
   const matched = liveCandles
-    .filter((c) => c.source === config.supabaseSource)
+    .filter((c) => c.source === config.source && c.symbol === config.symbol)
     .sort((a, b) => a.timeSec - b.timeSec);
 
   if (matched.length < 18) {
-    return config.candles;
+    return config.fallbackCandles;
   }
 
-  const windowBars = matched.slice(-18);
+  const targetCount = 18;
+  // Take up to latest 90 1Min candles so each 3D prism aggregates up to 5 real 1Min bars
+  const windowBars = matched.slice(-90);
+  const bucketSize = windowBars.length / targetCount;
+
+  const aggregated: {
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    startSec: number;
+    endSec: number;
+  }[] = [];
+
+  for (let i = 0; i < targetCount; i += 1) {
+    const startIdx = Math.floor(i * bucketSize);
+    const endIdx =
+      i === targetCount - 1
+        ? windowBars.length
+        : Math.max(startIdx + 1, Math.floor((i + 1) * bucketSize));
+    const slice = windowBars.slice(startIdx, endIdx);
+    if (slice.length === 0) continue;
+
+    let high = -Infinity;
+    let low = Infinity;
+    for (const bar of slice) {
+      if (bar.high > high) high = bar.high;
+      if (bar.low < low) low = bar.low;
+    }
+
+    aggregated.push({
+      open: slice[0].open,
+      high,
+      low,
+      close: slice[slice.length - 1].close,
+      startSec: slice[0].timeSec,
+      endSec: slice[slice.length - 1].timeSec,
+    });
+  }
+
+  if (aggregated.length < 18) {
+    return config.fallbackCandles;
+  }
+
   let minLow = Infinity;
   let maxHigh = -Infinity;
-  for (const bar of windowBars) {
+  for (const bar of aggregated) {
     if (bar.low < minLow) minLow = bar.low;
     if (bar.high > maxHigh) maxHigh = bar.high;
   }
   const span = maxHigh - minLow;
   if (!Number.isFinite(span) || span <= 0) {
-    return config.candles;
+    return config.fallbackCandles;
   }
 
-  // Normalize into 0.9 .. 8.8 so candles always sit elegantly above the 3D grid
-  const mapY = (v: number) => 0.9 + ((v - minLow) / span) * 7.9;
+  const mapY = (v: number) => 0.85 + ((v - minLow) / span) * 8.05;
 
-  return windowBars.map((bar, index) => ({
+  return aggregated.map((bar, index) => ({
     index,
     open: mapY(bar.open),
     high: mapY(bar.high),
@@ -733,7 +447,148 @@ export function resolveHeroCandlesForExchange(
     priceHigh: bar.high,
     priceLow: bar.low,
     priceClose: bar.close,
+    startSec: bar.startSec,
+    endSec: bar.endSec,
   }));
+}
+
+/**
+ * Builds authentic callout pins anchored to real Supabase executions when
+ * present on the selected venue, or real session inflection points (High/Low/Close)
+ * derived directly from the exchange's actual OHLC candles.
+ */
+export function buildCalloutsForExchange(
+  exchange: ShowcaseExchangeConfig,
+  candles: readonly HeroCandle[],
+  executions: readonly ShowcaseExecution[],
+): HeroCalloutPin[] {
+  if (candles.length === 0) return [];
+
+  const venueExecs = executions
+    .filter((ex) => ex.venue === exchange.venueId)
+    .slice()
+    .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+
+  const pins: HeroCalloutPin[] = [];
+  const usedIndices: number[] = [];
+
+  const canPlaceAt = (idx: number) =>
+    usedIndices.every((used) => Math.abs(used - idx) >= 2);
+
+  // 1. Anchor real executed trades from Supabase onto their matching (or nearest) candle
+  const firstStart = candles[0]?.startSec;
+  const lastEnd = candles[candles.length - 1]?.endSec;
+
+  if (venueExecs.length > 0 && firstStart !== undefined && lastEnd !== undefined) {
+    // Prefer executions falling inside the visible candle window; fall back to latest venue fills
+    const inWindow = venueExecs.filter((ex) => {
+      const sec = Math.floor(Date.parse(ex.ts) / 1000);
+      return Number.isFinite(sec) && sec >= firstStart - 300 && sec <= lastEnd + 300;
+    });
+
+    const chosenExecs = (inWindow.length > 0 ? inWindow : venueExecs.slice(-4)).slice(-4);
+
+    chosenExecs.forEach((ex, i) => {
+      const sec = Math.floor(Date.parse(ex.ts) / 1000);
+      let matchedIdx = Math.min(
+        candles.length - 2,
+        Math.max(1, Math.round(((i + 1) / (chosenExecs.length + 1)) * (candles.length - 1))),
+      );
+
+      if (inWindow.length > 0 && Number.isFinite(sec)) {
+        let bestDist = Infinity;
+        candles.forEach((c, idx) => {
+          const mid = ((c.startSec ?? sec) + (c.endSec ?? sec)) * 0.5;
+          const dist = Math.abs(mid - sec);
+          if (dist < bestDist) {
+            bestDist = dist;
+            matchedIdx = idx;
+          }
+        });
+      }
+
+      // Gently nudge if two fills occurred in the same 5m bar so labels never overlap
+      if (!canPlaceAt(matchedIdx)) {
+        for (const offset of [-2, 2, -3, 3, -4, 4]) {
+          const candidate = matchedIdx + offset;
+          if (candidate >= 1 && candidate <= candles.length - 2 && canPlaceAt(candidate)) {
+            matchedIdx = candidate;
+            break;
+          }
+        }
+      }
+
+      if (canPlaceAt(matchedIdx)) {
+        usedIndices.push(matchedIdx);
+        const asset = (ex.symbol.split("/")[0] || exchange.baseAsset).toUpperCase();
+        pins.push({
+          id: `exec-pin-${ex.exec_id}`,
+          candleIndex: matchedIdx,
+          side: ex.side,
+          agent: hashToAgentLabel(ex.order_id || ex.exec_id),
+          actionText: `${ex.side === "BUY" ? "Bought" : "Sold"} ${asset}`,
+          position: pins.length % 2 === 0 ? "above" : "below",
+          stemPx: pins.length % 2 === 0 ? 30 : 28,
+        });
+      }
+    });
+  }
+
+  // 2. If this venue has fewer than 2 real execution pins (e.g. testnet venue awaiting fills),
+  // anchor real session inflection markers derived strictly from the venue's actual candles.
+  if (pins.length < 2) {
+    let lowIdx = 0;
+    let highIdx = 0;
+    for (let i = 1; i < candles.length; i += 1) {
+      if (candles[i].priceLow < candles[lowIdx].priceLow) lowIdx = i;
+      if (candles[i].priceHigh > candles[highIdx].priceHigh) highIdx = i;
+    }
+
+    const highNearTopEdge = highIdx >= candles.length - 3 && candles[highIdx].high >= 7.8;
+
+    const candidates: HeroCalloutPin[] = [
+      {
+        id: `${exchange.id}-low`,
+        candleIndex: lowIdx,
+        side: "SELL",
+        agent: exchange.name,
+        actionText: `Low ${formatPinPrice(candles[lowIdx].priceLow, exchange.quoteCurrency)}`,
+        position: lowIdx <= 2 ? "above" : "below",
+        stemPx: 28,
+      },
+      {
+        id: `${exchange.id}-high`,
+        candleIndex: highIdx,
+        side: "BUY",
+        agent: exchange.name,
+        actionText: `High ${formatPinPrice(candles[highIdx].priceHigh, exchange.quoteCurrency)}`,
+        position: highNearTopEdge ? "below" : "above",
+        stemPx: highNearTopEdge ? 26 : 30,
+      },
+      {
+        id: `${exchange.id}-close`,
+        candleIndex: candles.length - 1,
+        side:
+          candles[candles.length - 1].priceClose >=
+          candles[candles.length - 1].priceOpen
+            ? "BUY"
+            : "SELL",
+        agent: exchange.symbol,
+        actionText: `Last ${formatPinPrice(candles[candles.length - 1].priceClose, exchange.quoteCurrency)}`,
+        position: highIdx >= candles.length - 3 ? "below" : "above",
+        stemPx: 26,
+      },
+    ];
+
+    for (const cand of candidates) {
+      if (canPlaceAt(cand.candleIndex)) {
+        usedIndices.push(cand.candleIndex);
+        pins.push(cand);
+      }
+    }
+  }
+
+  return pins.sort((a, b) => a.candleIndex - b.candleIndex);
 }
 
 /**

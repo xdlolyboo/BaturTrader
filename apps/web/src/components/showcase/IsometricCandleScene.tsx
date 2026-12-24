@@ -12,6 +12,7 @@ import {
 interface IsometricCandleSceneProps {
   exchange: ShowcaseExchangeConfig;
   candles: HeroCandle[];
+  callouts: HeroCalloutPin[];
 }
 
 interface HoveredCandleInfo {
@@ -31,7 +32,7 @@ const Y_SCALE = 0.58;
 const BASE_YAW = (-39 * Math.PI) / 180;
 const BASE_PITCH = (27 * Math.PI) / 180;
 const CAMERA_RADIUS = 28;
-const CAMERA_TARGET = new THREE.Vector3(0, 2.95, 0);
+const CAMERA_TARGET = new THREE.Vector3(0, 3.05, 0);
 
 const BULL_COLOR = 0x38ba80;
 const BULL_HOVER_COLOR = 0x4ad094;
@@ -379,6 +380,7 @@ function IsometricSvgFallback({
 export function IsometricCandleScene({
   exchange,
   candles,
+  callouts,
 }: IsometricCandleSceneProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const calloutElsRef = useRef<Record<string, HTMLDivElement | null>>({});
@@ -387,17 +389,17 @@ export function IsometricCandleScene({
 
   // Latest target data refs so the Three.js loop smoothly morphs without recreating WebGL context
   const targetCandlesRef = useRef<HeroCandle[]>(candles);
-  const calloutsRef = useRef<HeroCalloutPin[]>(exchange.callouts);
+  const calloutsRef = useRef<HeroCalloutPin[]>(callouts);
   targetCandlesRef.current = candles;
-  calloutsRef.current = exchange.callouts;
+  calloutsRef.current = callouts;
 
   const accessibleSummary = useMemo(() => {
     if (candles.length === 0) return `${exchange.name} ${exchange.pairLabel}`;
     const first = candles[0];
     const last = candles[candles.length - 1];
     const direction = last.priceClose >= first.priceOpen ? "bullish upward" : "bearish downward";
-    return `${exchange.name} ${exchange.symbol} 3D isometric candlestick chart showing a ${direction} trend across ${candles.length} sessions with ${exchange.callouts.length} anchored autonomous agent trade callouts.`;
-  }, [candles, exchange]);
+    return `${exchange.name} ${exchange.symbol} 3D isometric candlestick chart showing a ${direction} trend across ${candles.length} sessions with ${callouts.length} anchored callouts.`;
+  }, [candles, callouts.length, exchange]);
 
   useEffect(() => {
     const container = hostRef.current;
@@ -582,7 +584,7 @@ export function IsometricCandleScene({
       height = Math.max(1, container.clientHeight);
       renderer.setSize(width, height, false);
       const aspect = width / height;
-      const frustumHeight = Math.max(11.6, 17.8 / aspect);
+      const frustumHeight = Math.max(12.6, 18.4 / aspect);
       const frustumWidth = frustumHeight * aspect;
       camera.left = -frustumWidth / 2;
       camera.right = frustumWidth / 2;
@@ -757,12 +759,12 @@ export function IsometricCandleScene({
 
         const bodyBottom = mapHeight(Math.min(rig.open, rig.close));
         const bodyTop = mapHeight(Math.max(rig.open, rig.close));
-        const bodyHeight = Math.max(0.24, bodyTop - bodyBottom);
+        const bodyHeight = Math.max(0.36, bodyTop - bodyBottom);
         const bodyMidY = (bodyTop + bodyBottom) * 0.5;
 
         const wickBottom = mapHeight(rig.low);
         const wickTop = mapHeight(rig.high);
-        const wickHeight = Math.max(bodyHeight + 0.25, wickTop - wickBottom);
+        const wickHeight = Math.max(bodyHeight + 0.3, wickTop - wickBottom);
         const wickMidY = (wickTop + wickBottom) * 0.5;
 
         const hoverLift = isHov && !prefersReducedMotion ? 0.08 : 0;
@@ -814,9 +816,11 @@ export function IsometricCandleScene({
         const sx = (projVec.x * 0.5 + 0.5) * width;
         const sy = (-projVec.y * 0.5 + 0.5) * height;
 
-        // Keep label gently inside canvas bounds without detaching the stem
-        const clampedX = Math.max(92, Math.min(width - 92, sx));
-        const clampedY = Math.max(46, Math.min(height - 46, sy));
+        // Account for stem + pill height above/below anchor so pins never clip at canvas edges
+        const topPad = pin.position === "above" ? (pin.stemPx ?? 28) + 38 : 20;
+        const bottomPad = pin.position === "below" ? (pin.stemPx ?? 28) + 38 : 20;
+        const clampedX = Math.max(108, Math.min(width - 108, sx));
+        const clampedY = Math.max(topPad, Math.min(height - bottomPad, sy));
 
         el.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0)`;
         el.style.opacity = "1";
@@ -890,10 +894,7 @@ export function IsometricCandleScene({
       {/* Three.js Canvas Mount or Seamless Isometric SVG Fallback */}
       {webglFailed ? (
         <div className="h-full w-full">
-          <IsometricSvgFallback
-            candles={candles}
-            callouts={exchange.callouts}
-          />
+          <IsometricSvgFallback candles={candles} callouts={callouts} />
         </div>
       ) : (
         <>
@@ -908,7 +909,7 @@ export function IsometricCandleScene({
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden"
           >
-            {exchange.callouts.map((pin) => {
+            {callouts.map((pin) => {
               const isAbove = pin.position === "above";
               const isBuy = pin.side === "BUY";
               const stemHeight = pin.stemPx ?? 28;

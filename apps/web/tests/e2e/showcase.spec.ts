@@ -12,13 +12,12 @@ const FORBIDDEN_PATTERNS = [
 ];
 
 test.describe("Batur Trader Public Showcase", () => {
-  test("renders editorial single-viewport showcase unauthenticated with zero admin controls", async ({
+  test("renders editorial single-viewport showcase aligned to the 4 real exchanges", async ({
     page,
   }) => {
     const response = await page.goto("/");
     expect(response?.status()).toBe(200);
 
-    // Top 3-part header elements
     await expect(page.getByRole("heading", { name: /BATUR TRADER/i })).toBeVisible();
     await expect(
       page.getByText(/Autonomous Multi-Agent Quant Portfolio/i),
@@ -26,9 +25,10 @@ test.describe("Batur Trader Public Showcase", () => {
     await expect(
       page.getByRole("link", { name: /View on GitHub/i }),
     ).toBeVisible();
-    await expect(page.getByText(/9 Agents Active/i)).toBeVisible();
+    await expect(
+      page.getByText(/Venues Connected|Venues Live/i),
+    ).toBeVisible();
 
-    // Right sidebar: LAST 10 AGENT ORDERS
     await expect(
       page.getByRole("heading", { name: /LAST 10 AGENT ORDERS/i }),
     ).toBeVisible();
@@ -44,19 +44,18 @@ test.describe("Batur Trader Public Showcase", () => {
       }),
     ).toHaveCount(0);
 
-    // 6 Connected Exchanges cards render and switch the hero chart cleanly
-    for (const label of ["BINANCE", "OKX", "BYBIT", "COINBASE", "DYDX", "KRAKEN"]) {
+    // Strictly the 4 real connected exchanges render and switch cleanly
+    for (const label of ["ALPACA", "BINANCE", "BYBIT", "OKX"]) {
       await expect(
         page.getByRole("button", { name: new RegExp(label, "i") }).first(),
       ).toBeVisible();
     }
 
-    const okxButton = page.getByRole("button", { name: /OKX.*Live ETH Chart/i });
+    const okxButton = page.getByRole("button", { name: /OKX.*Live ETH\/USDT/i });
     await okxButton.click();
     await expect(okxButton).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText(/Viewing OKX/i)).toBeVisible();
 
-    // Confirm zero secret or private-table identifiers appear in SSR HTML
     const html = await page.content();
     for (const secret of FORBIDDEN_PATTERNS) {
       expect(html).not.toContain(secret);

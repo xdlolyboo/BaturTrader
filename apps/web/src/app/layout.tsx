@@ -23,11 +23,11 @@ export const metadata: Metadata = {
     template: "%s · BATUR TRADER",
   },
   description:
-    "Autonomous multi-agent algorithmic trading portfolio streaming live executions and 3D market telemetry across Binance, OKX, Bybit, Coinbase, dYdX, and Kraken.",
+    "Autonomous multi-agent algorithmic paper-trading portfolio streaming live executions and 3D market telemetry across Alpaca (USD), Binance, Bybit, and OKX (USDT).",
   openGraph: {
     title: "BATUR TRADER · Autonomous Multi-Agent Quant Portfolio",
     description:
-      "Autonomous multi-agent execution engine running across six connected crypto exchanges with real-time order telemetry.",
+      "Autonomous multi-agent paper-trading execution engine running across Alpaca, Binance, Bybit, and OKX with real-time Supabase telemetry.",
     type: "website",
   },
   twitter: {
