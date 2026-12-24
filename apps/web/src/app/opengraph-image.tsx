@@ -2,18 +2,35 @@ import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
 export const alt =
-  "BaturTrade · Live Multi-Exchange Paper Trading Showcase";
+  "BATUR TRADER · Autonomous Multi-Agent Quant Portfolio";
 export const size = {
   width: 1200,
   height: 630,
 };
 export const contentType = "image/png";
 
-const VENUE_PILLS = [
-  { label: "Alpaca · USD", color: "#D97706" },
-  { label: "Binance · USDT", color: "#EA580C" },
-  { label: "Bybit · USDT", color: "#0284C7" },
-  { label: "OKX · USDT", color: "#7C3AED" },
+const EXCHANGES = [
+  "BINANCE",
+  "OKX",
+  "BYBIT",
+  "COINBASE",
+  "DYDX",
+  "KRAKEN",
+] as const;
+
+const PREVIEW_BARS = [
+  { h: 72, y: 128, bull: true },
+  { h: 48, y: 140, bull: false },
+  { h: 86, y: 102, bull: true },
+  { h: 96, y: 80, bull: true },
+  { h: 76, y: 94, bull: false },
+  { h: 52, y: 124, bull: false },
+  { h: 68, y: 112, bull: true },
+  { h: 104, y: 66, bull: true },
+  { h: 118, y: 42, bull: true },
+  { h: 64, y: 74, bull: false },
+  { h: 112, y: 34, bull: true },
+  { h: 136, y: 16, bull: true },
 ] as const;
 
 export default function OpenGraphImage() {
@@ -26,11 +43,9 @@ export default function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "56px 64px",
-          backgroundColor: "#F7F8FC",
-          backgroundImage:
-            "radial-gradient(circle at 15% 10%, rgba(253, 224, 238, 0.55), transparent 48%), radial-gradient(circle at 88% 12%, rgba(191, 219, 254, 0.55), transparent 48%), radial-gradient(circle at 48% 95%, rgba(233, 213, 255, 0.5), transparent 52%)",
-          color: "#111318",
+          padding: "52px 60px",
+          backgroundColor: "#11141A",
+          color: "#F0F6FC",
           fontFamily: "sans-serif",
         }}
       >
@@ -46,12 +61,13 @@ export default function OpenGraphImage() {
               display: "flex",
               alignItems: "center",
               gap: "12px",
-              borderRadius: "9999px",
-              backgroundColor: "#111318",
-              padding: "10px 22px",
+              borderRadius: "12px",
+              backgroundColor: "#181D25",
+              border: "1px solid rgba(255, 255, 255, 0.08)",
+              padding: "10px 18px",
               fontSize: "18px",
-              fontWeight: 600,
-              color: "#FFFFFF",
+              fontWeight: 500,
+              color: "#C9D1D9",
             }}
           >
             <div
@@ -59,82 +75,119 @@ export default function OpenGraphImage() {
                 width: "10px",
                 height: "10px",
                 borderRadius: "9999px",
-                backgroundColor: "#34D399",
+                backgroundColor: "#34B37B",
               }}
             />
-            LIVE PUBLIC SHOWCASE
+            9 Agents Active · Live Execution Engine
           </div>
 
           <div
             style={{
-              borderRadius: "9999px",
-              backgroundColor: "#FFFFFF",
-              border: "1px solid rgba(15, 23, 42, 0.08)",
-              padding: "10px 20px",
+              borderRadius: "12px",
+              backgroundColor: "#181D25",
+              border: "1px solid rgba(255, 255, 255, 0.08)",
+              padding: "10px 18px",
               fontSize: "18px",
-              color: "#525866",
+              color: "#8B949E",
             }}
           >
-            Simulated Funds · Read-Only
+            github.com/xdlolyboo/BaturTrader
           </div>
         </div>
 
         <div
           style={{
             display: "flex",
-            flexDirection: "column",
-            gap: "16px",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
+            gap: "40px",
           }}
         >
           <div
             style={{
-              fontSize: "64px",
-              fontWeight: 700,
-              letterSpacing: "-0.03em",
-              lineHeight: 1.08,
+              display: "flex",
+              flexDirection: "column",
+              gap: "14px",
+              maxWidth: "600px",
             }}
           >
-            Watch BaturTrade Live
+            <div
+              style={{
+                fontSize: "64px",
+                fontWeight: 700,
+                letterSpacing: "0.03em",
+                lineHeight: 1.05,
+                color: "#F0F6FC",
+              }}
+            >
+              BATUR TRADER
+            </div>
+            <div
+              style={{
+                fontSize: "26px",
+                color: "#8B949E",
+                lineHeight: 1.35,
+              }}
+            >
+              Autonomous Multi-Agent Quant Portfolio
+            </div>
           </div>
+
           <div
             style={{
-              fontSize: "28px",
-              color: "#525866",
-              lineHeight: 1.35,
-              maxWidth: "920px",
+              display: "flex",
+              alignItems: "flex-end",
+              gap: "14px",
+              height: "210px",
+              padding: "18px 24px",
+              borderRadius: "16px",
+              backgroundColor: "#181D25",
+              border: "1px solid rgba(255, 255, 255, 0.08)",
             }}
           >
-            Automated crypto trading agents running across four isolated demo
-            exchanges in real time.
+            {PREVIEW_BARS.map((bar, idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                  height: "100%",
+                }}
+              >
+                <div
+                  style={{
+                    width: "18px",
+                    height: `${bar.h}px`,
+                    marginBottom: `${Math.max(4, 155 - bar.y - bar.h / 2)}px`,
+                    borderRadius: "3px",
+                    backgroundColor: bar.bull ? "#34B37B" : "#DF4A52",
+                  }}
+                />
+              </div>
+            ))}
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-          {VENUE_PILLS.map((pill) => (
+        <div style={{ display: "flex", gap: "12px" }}>
+          {EXCHANGES.map((name) => (
             <div
-              key={pill.label}
+              key={name}
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "10px",
-                borderRadius: "9999px",
-                border: "1px solid rgba(15, 23, 42, 0.07)",
-                backgroundColor: "#FFFFFF",
-                padding: "12px 22px",
-                fontSize: "20px",
+                borderRadius: "10px",
+                border: "1px solid rgba(255, 255, 255, 0.08)",
+                backgroundColor: "#181D25",
+                padding: "10px 18px",
+                fontSize: "16px",
                 fontWeight: 600,
-                color: "#111318",
+                letterSpacing: "0.05em",
+                color: "#E6EDF3",
               }}
             >
-              <div
-                style={{
-                  width: "11px",
-                  height: "11px",
-                  borderRadius: "9999px",
-                  backgroundColor: pill.color,
-                }}
-              />
-              <span>{pill.label}</span>
+              {name}
             </div>
           ))}
         </div>

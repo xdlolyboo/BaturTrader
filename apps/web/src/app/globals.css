@@ -1,18 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
-  --bg-canvas: #f7f8fc;
-  --bg-card: rgba(255, 255, 255, 0.94);
-  --bg-subtle: #f1f3f9;
-  --border-soft: rgba(15, 23, 42, 0.06);
-  --border-hover: rgba(15, 23, 42, 0.14);
-  --text-primary: #111318;
-  --text-secondary: #525866;
-  --text-muted: #7c8496;
-  --ink-pill: #111318;
-  --accent-buy: #15803d;
-  --accent-sell: #be123c;
+  color-scheme: dark;
+  --bg-canvas: #11141a;
+  --bg-surface: #181d25;
+  --bg-surface-elevated: #1e2430;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(255, 255, 255, 0.16);
+  --text-primary: #f0f6fc;
+  --text-secondary: #c9d1d9;
+  --text-muted: #8b949e;
+  --accent-buy: #34b37b;
+  --accent-sell: #df4a52;
 }
 
 @theme inline {
@@ -20,38 +19,27 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 html,
 body {
   min-height: 100%;
-  background:
-    radial-gradient(
-      ellipse 52% 38% at 14% 6%,
-      rgba(253, 224, 238, 0.34),
-      transparent 72%
-    ),
-    radial-gradient(
-      ellipse 50% 38% at 88% 8%,
-      rgba(191, 219, 254, 0.36),
-      transparent 72%
-    ),
-    radial-gradient(
-      ellipse 64% 46% at 46% 96%,
-      rgba(233, 213, 255, 0.32),
-      transparent 74%
-    ),
-    var(--bg-canvas);
-  background-attachment: fixed;
+  background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.showcase-canvas {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(
+    ellipse 64% 52% at 38% 45%,
+    #161b24 0%,
+    #11141a 72%
+  );
 }
 
 .tabular-nums-mono {
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -60,75 +48,65 @@ body {
 }
 
 .panel-surface {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  box-shadow:
-    0 12px 32px -16px rgba(15, 23, 42, 0.09),
-    0 1px 2px rgba(15, 23, 42, 0.03);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
 }
 
 .panel-surface-interactive {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  box-shadow:
-    0 12px 32px -16px rgba(15, 23, 42, 0.09),
-    0 1px 2px rgba(15, 23, 42, 0.03);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   transition:
-    transform 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    border-color 160ms ease,
+    background-color 160ms ease;
 }
 
 .panel-surface-interactive:hover {
   border-color: var(--border-hover);
-  box-shadow:
-    0 18px 38px -18px rgba(15, 23, 42, 0.14),
-    0 2px 6px rgba(15, 23, 42, 0.04);
-  transform: translateY(-1px);
+  background-color: var(--bg-surface-elevated);
 }
 
-.tape-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 56px;
+:where(a:any-link, button):focus-visible {
+  outline: 2px solid #9aa5b4;
+  outline-offset: 2px;
 }
 
-@keyframes flash-buy {
+@media (forced-colors: active) {
+  .panel-surface,
+  .panel-surface-interactive {
+    border: 1px solid CanvasText;
+  }
+
+  :where(a:any-link, button):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes matte-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes order-fade-in {
   0% {
-    background-color: rgba(22, 163, 74, 0.14);
+    opacity: 0;
   }
   100% {
-    background-color: transparent;
+    opacity: 1;
   }
 }
 
-@keyframes flash-sell {
-  0% {
-    background-color: rgba(225, 29, 72, 0.12);
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot-matte {
+    animation: matte-breathe 3.4s ease-in-out infinite;
   }
-  100% {
-    background-color: transparent;
-  }
-}
 
-.animate-flash-buy {
-  animation: flash-buy 550ms ease-out;
-}
-
-.animate-flash-sell {
-  animation: flash-sell 550ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .panel-surface-interactive:hover {
-    transform: none;
-  }
-  .animate-flash-buy,
-  .animate-flash-sell,
-  .animate-pulse,
-  .animate-ping {
-    animation: none !important;
+  .order-row-enter {
+    animation: order-fade-in 320ms ease-out;
   }
 }

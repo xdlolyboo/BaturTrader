@@ -40,7 +40,7 @@ export default async function VenueDeepDivePage({
   const data = await loadVenueDeepDiveState(venue);
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#F7F8FC]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#11141A]" />}>
       <VenueDeepDiveClient data={data} />
     </Suspense>
   );

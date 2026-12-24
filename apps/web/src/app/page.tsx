@@ -1,15 +1,19 @@
 import { Suspense } from "react";
-import { LiveTerminalShell } from "@/components/terminal/LiveTerminalShell";
+import { ShowcaseDashboard } from "@/components/showcase/ShowcaseDashboard";
+import { loadGitHubRepoStats } from "@/lib/github";
 import { loadInitialShowcaseState } from "@/lib/supabase/queries";
 
 export const revalidate = 15;
 
 export default async function ShowcaseHomePage() {
-  const initialData = await loadInitialShowcaseState();
+  const [initialData, github] = await Promise.all([
+    loadInitialShowcaseState(),
+    loadGitHubRepoStats(),
+  ]);
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#F7F8FC]" />}>
-      <LiveTerminalShell initialData={initialData} />
+    <Suspense fallback={<div className="min-h-dvh bg-[#11141A]" />}>
+      <ShowcaseDashboard initialData={initialData} github={github} />
     </Suspense>
   );
 }

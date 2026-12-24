@@ -14,27 +14,27 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const showcaseTitle =
-  process.env.NEXT_PUBLIC_SHOWCASE_TITLE || "BaturTrade Live";
-
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://baturtrade.vercel.app",
+  ),
   title: {
-    default: `${showcaseTitle} · Multi-Venue Paper Trading Telemetry`,
-    template: `%s · ${showcaseTitle}`,
+    default: "BATUR TRADER · Autonomous Multi-Agent Quant Portfolio",
+    template: "%s · BATUR TRADER",
   },
   description:
-    "100% public, read-only real-time algorithmic paper trading showcase across Alpaca Paper (USD), Binance Testnet (USDT), Bybit Testnet (USDT), and OKX Demo (USDT).",
+    "Autonomous multi-agent algorithmic trading portfolio streaming live executions and 3D market telemetry across Binance, OKX, Bybit, Coinbase, dYdX, and Kraken.",
   openGraph: {
-    title: `${showcaseTitle} · Multi-Venue Live Trading Showcase`,
+    title: "BATUR TRADER · Autonomous Multi-Agent Quant Portfolio",
     description:
-      "Watch four isolated paper-trading execution engines stream live candlesticks, fills, and normalized returns in real time.",
+      "Autonomous multi-agent execution engine running across six connected crypto exchanges with real-time order telemetry.",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: `${showcaseTitle} · Multi-Venue Live Trading Showcase`,
+    title: "BATUR TRADER · Autonomous Multi-Agent Quant Portfolio",
     description:
-      "Public read-only trading telemetry terminal powered by Next.js, Supabase Realtime, and isolated Python execution engines.",
+      "Autonomous multi-agent quant portfolio powered by Python, FastAPI, Supabase Realtime, and Next.js.",
   },
 };
 
@@ -46,9 +46,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${jetbrainsMono.variable}`}
+      className={`${geistSans.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="min-h-screen bg-[#F7F8FC] text-[#111318] selection:bg-[#111318] selection:text-white">
+      <body className="min-h-dvh bg-[#11141A] text-[#F0F6FC] antialiased selection:bg-[#34B37B]/30 selection:text-[#F0F6FC]">
         {children}
       </body>
     </html>
